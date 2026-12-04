@@ -315,4 +315,42 @@ for(const width of [320,1440]){
  expect((await page.evaluate(()=>window.uiFixture.noticeSave.p_ranks)).every(rank=>rank.monthly_base_cents===2520000)).toBe(true);checks++;
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);checks++;
 }
+
+for(const width of [320,1440]){
+ console.log('Checking new operations UI at width',width);
+ await page.setViewportSize({width,height:1000});
+ await page.goto(fixtureUrl+'?mode=payroll-list',{waitUntil:'domcontentloaded'});
+ const person=page.getByRole('button',{name:/測試技師甲/});
+ await expect(person).toHaveAttribute('aria-expanded','false');checks++;
+ await person.click();await expect(page.getByText('已完成總接單量：3 堂')).toBeVisible();checks++;
+ await expect(page.getByText('LOCAL-COMPLETE')).toBeVisible();checks++;
+ await person.click();await expect(person).toHaveAttribute('aria-expanded','false');checks++;
+ await expect(page.getByText('LOCAL-COMPLETE')).toHaveCount(0);checks++;
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);checks++;
+ await page.goto(fixtureUrl+'?mode=pos-update',{waitUntil:'domcontentloaded'});
+ await page.getByRole('button',{name:/測試療程/}).click();
+ await page.getByLabel('實際服務技師（必選）').selectOption('fixture-staff');
+ await expect(page.getByRole('checkbox',{name:'指定客',exact:true})).toHaveCount(1);checks++;
+ await expect(page.getByText('承攬自帶客',{exact:false})).toHaveCount(0);checks++;
+ const box=await page.getByRole('checkbox',{name:'指定客',exact:true}).boundingBox();expect(box.width).toBeGreaterThanOrEqual(28);checks++;
+ await page.getByRole('checkbox',{name:'指定客',exact:true}).check();
+ await page.getByLabel('顧客電話（選填）').fill('0912333444');
+ await expect(page.getByText('電話查找會員',{exact:true})).toBeVisible();checks++;
+ await page.getByRole('button',{name:'確認收款',exact:true}).click();
+ await expect.poll(()=>page.evaluate(()=>window.uiFixture.posPayload?.p_customer)).toBe('lookup-customer');checks++;
+ expect(await page.evaluate(()=>window.uiFixture.posPayload.p_items[0].designated_client)).toBe(true);checks++;
+ expect(await page.evaluate(()=>window.uiFixture.posPayload.p_items[0].self_sourced_client)).toBe(false);checks++;
+ await page.getByLabel('顧客電話（選填）').fill('0912000000');
+ await expect(page.getByText('找不到此電話的有效顧客，請確認電話或改為散客。')).toBeVisible();checks++;
+ await expect(page.getByText('電話查找會員',{exact:true})).toHaveCount(0);checks++;
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);checks++;
+ await page.goto(fixtureUrl+'?mode=attendance-table',{waitUntil:'domcontentloaded'});
+ await expect(page.getByRole('columnheader',{name:'上班時間',exact:true})).toBeVisible();checks++;
+ const download=page.waitForEvent('download',{timeout:20000});await page.getByRole('button',{name:'匯出出勤 XLSX'}).click();
+ const file=await download;expect(file.suggestedFilename()).toMatch(/出勤紀錄_.*\.xlsx/);checks++;
+ const Excel=(await import('exceljs')).default,book=new Excel.Workbook();await book.xlsx.readFile(await file.path());
+ expect(book.worksheets[0].getRow(2).getCell(5).value.split('\n')).toHaveLength(2);checks++;
+ expect(book.worksheets[0].getRow(2).getCell(8).value).toBe(420);checks++;
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);checks++;
+}
 return {checks,productionRequests:0};

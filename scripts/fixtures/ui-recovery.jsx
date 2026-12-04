@@ -30,7 +30,7 @@ fixture.reminders=[
  {role_code:'part_time_hourly',name:'兼職時薪人員',reminder_text:'平日可依個人時間彈性安排。',version:1},
  {role_code:'part_time_monthly',name:'兼職月薪人員',reminder_text:'任選兩天平日上班。',version:1},
 ];
-fixture.notice={rule_id:'rule-8',monthly_base_cents:2520000,full_time_threshold_minutes:4200,monthly_threshold_minutes:3900,hourly_threshold_minutes:2400,step_minutes:600,technician_ids:[],assignments:[],ranks:Array.from({length:6},(_,i)=>({rank_no:i+1,full_time_start_bps:i*500,monthly_start_bps:i*500,monthly_base_cents:2520000}))};
+fixture.notice={contractor_months:3,rule_id:'rule-8',monthly_base_cents:2520000,full_time_threshold_minutes:4200,monthly_threshold_minutes:3900,hourly_threshold_minutes:2400,step_minutes:600,technician_ids:[],assignments:[],ranks:Array.from({length:6},(_,i)=>({rank_no:i+1,full_time_start_bps:i*500,monthly_start_bps:i*500,monthly_base_cents:2520000}))};
 window.uiFixture=fixture;
 const NativeSocket=window.WebSocket;
 window.WebSocket=class extends EventTarget {
@@ -47,6 +47,10 @@ window.fetch=async(input,init={})=>{
   if(name==='spa_server_time')return response(new Date().toISOString());
   if(name==='spa_session')return fixture.failSession?new Response(JSON.stringify({message:'No suitable key or wrong key type',code:'PGRST301'}),{status:401}):response(role?{role:role==='restricted'?'therapist':role,staff_id:role==='owner'?null:staff.id,own_bookings_only:role==='therapist',permissions:role==='restricted'?[]:['dashboard.view','appointments.view','reviews.view'] }:{role:null});
   if(name==='spa_catalog')return response(catalog);
+  if(name==='spa_pos_customer_lookup')return response(args.p_phone.replace(/\D/g,'')==='0912333444'?{id:'lookup-customer',name:'電話查找會員',phone:'0912333444',customer_type:'member',tier:'一般會員',balance_cents:123400}:null);
+  if(name==='spa_customer_coupons_admin')return response([]);
+  if(name==='spa_pos_checkout_with_coupon'){fixture.posPayload=args;return response({id:'fixture-sale',reference:'LOCAL-SALE',total_cents:args.p_expected_total});}
+  if(name==='spa_payroll_sources')return response({sources:{services:[{id:'complete-1',reference:'LOCAL-COMPLETE',date:'2026-11-10',name:'測試完成療程',duration_minutes:90,settlement_status:'unsettled'}],pos_services:[{id:'pos-1',reference:'LOCAL-POS',date:'2026-11-11',name:'測試 POS 服務',duration_minutes:60,quantity:2}]}});
   if(name==='spa_dashboard')return response({date:new Date().toISOString().slice(0,10),appointments:4,pending:0,completed:2,staff_working:1,simultaneous_capacity:4,
    ...role==='owner'?{revenue_cents:100000,unsettled_completed:0,low_stock:0}:null,next_appointments:[],today_hours:{is_open:true,opening_minute:600,closing_minute:1560,source:'weekly'}});
   if(name==='spa_monthly_operations')return response({month:args.p_month.slice(0,7),days:[{
@@ -65,7 +69,7 @@ window.fetch=async(input,init={})=>{
   }
   if(name==='spa_schedule_admin')return response({target_month:'2026-12-01',edit_open:false,staff:[],requests:[]});
   if(name==='spa_public_reviews')return response([]);
-  if(name==='spa_attendance_queue')return response({settings:{address:'測試門店'},rows:batchAttendance,events:[],breaks:[],requests:[],period:{from:'2026-11-01',to:'2026-11-15'},periods:[{from:'2026-11-01',to:'2026-11-15',pending_count:2,request_count:0}]});
+  if(name==='spa_attendance_queue')return response({settings:{address:'測試門店'},rows:batchAttendance,events:[],breaks:[{id:'rest-1',attendance_id:'batch-1',starts_at:'2026-11-10T12:00:00+08:00',ends_at:'2026-11-10T12:30:00+08:00'},{id:'rest-2',attendance_id:'batch-1',starts_at:'2026-11-10T15:00:00+08:00',ends_at:'2026-11-10T15:30:00+08:00'}],requests:[],period:{from:'2026-11-01',to:'2026-11-15'},periods:[{from:'2026-11-01',to:'2026-11-15',pending_count:2,request_count:0}]});
   if(name==='spa_attendance_batch_review'){
    fixture.batchRequest=args;
    for(const row of batchAttendance)if(args.p_rows.some(picked=>picked.id===row.id))row.status='approved';
@@ -115,6 +119,7 @@ window.fetch=async(input,init={})=>{
   }
   return failure();
 };
+const [{default:PosWorkspace},{default:PayrollSettlementList},{AttendanceManager}]=await Promise.all([import('../../src/PosWorkspace.jsx'),import('../../src/PayrollSettlementList.jsx'),import('../../src/Attendance.jsx')]);
 const [{default:StaffProfileEditor},{default:PayrollNoticeEditor}]=await Promise.all([import('../../src/StaffProfileEditor.jsx'),import('../../src/PayrollNoticeEditor.jsx')]);
 const [{default:Booking},{default:Home},{default:Shop},{EmployeeSchedulePlanner},{default:Admin},{ApplicationBoundary},{supabase}]=await Promise.all([import('../../src/PublicBookingExperience.jsx'),import('../../src/App.jsx'),import('../../src/Shop.jsx'),import('../../src/StaffPortal.jsx'),import('../../src/Admin.jsx'),import('../../src/ApplicationBoundary.jsx'),import('../../src/lib/spa.js')]);
 let authListener;
@@ -135,6 +140,9 @@ function Fixture(){
     titles.push(...[['owner','店主','owner',['owner']],['reception','櫃檯','counter',['full_time','part_time']],['pt_technician','兼職技師','technician',['part_time']],['contract_technician','承攬技師','technician',['contractor']]].map(([code,name,work_category,allowed_employment_types])=>({id:code,code,name,work_category,allowed_employment_types,active:true,legacy:false})));
     return <div className="ops"><main><StaffProfileEditor data={{job_titles:titles}} catalog={catalog} saved={()=>{fixture.hrSaved=true;}}/></main></div>;
   }
+  if(mode==='pos-update')return <div className="ops"><main><PosWorkspace catalog={{...catalog,services:catalog.services.map(item=>({...item,status:'active'})),products:[],product_categories:[],staff:[{...staff,work_category:'technician',employment_status:'active',employment_type_code:'contractor'}]}} customers={[]} onReload={async()=>{}}/></main></div>;
+  if(mode==='payroll-list')return <div className="ops"><main><PayrollSettlementList rows={['測試技師甲','測試技師乙'].map((employee,index)=>({staff_id:'pay-'+index,employee,completed_count:3,service_minutes:210,total_cents:3100000,base_cents:3100000,role:'正職技師'}))} total={6200000} from="2026-11-01" to="2026-11-30" ruleId="rule-8" onDetail={()=>{fixture.detailClicked=true;}}/></main></div>;
+  if(mode==='attendance-table')return <div className="ops"><main><AttendanceManager/></main></div>;
   if(mode==='monthly-pay')return <div className="ops"><main><PayrollNoticeEditor rule={{...adminRules.find(row=>row.version_no===8),status:'active'}} canManage onReload={()=>{}} onPreview={()=>{}} onDelete={()=>{}}/></main></div>;
   if(mode==='home')return <Home/>;
   if(mode==='shop')return <Shop onNavigateHome={()=>{}}/>;

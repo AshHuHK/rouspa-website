@@ -13,7 +13,7 @@ for(const file of (await readdir(directory)).sort()){
   // Controlled clock in this local test database only. Production uses server now().
   await db.exec(`create table public.attendance_test_clock(at_time timestamptz);insert into public.attendance_test_clock values('2026-10-06T10:00:00+08:00');create function spa_private.attendance_test_now() returns timestamptz language sql stable as $$select at_time from public.attendance_test_clock$$;`);
  }
- if(['202610060001_employee_attendance.sql','202611220001_attendance_break_records.sql','202611260001_review_visibility_and_attendance_batches.sql'].includes(file))sql=sql.replaceAll('now()','spa_private.attendance_test_now()');
+ if(['202610060001_employee_attendance.sql','202611220001_attendance_break_records.sql','202611260001_review_visibility_and_attendance_batches.sql','202612040001_completed_hours_attendance_pos.sql'].includes(file))sql=sql.replaceAll('now()','spa_private.attendance_test_now()');
  await db.exec(sql);
 }
 const owner=randomUUID(),employee=randomUUID(),other=randomUUID(),staff=(await db.query("select id from spa_staff where active and employment_status='active' order by display_order limit 2")).rows;
@@ -84,7 +84,7 @@ await clock('2026-10-07T10:00:00+08:00');await db.query("insert into spa_daily_s
 const exception=await punch(employee,randomUUID(),'in',loc,'臨時調班');
 check(exception.flags.includes('no_roster')&&!exception.flags.includes('location_unavailable'),'unrostered punch still requires real coordinates and records the anomaly');
 await clock('2026-10-07T11:00:00+08:00');await punch(employee,randomUUID(),'out',[24,121,8],'臨時外出');
-const evidence=(await call(employee,'spa_attendance_self',range)).events;
+const evidence=(await call(owner,'spa_attendance_admin',range)).events;
 check(evidence.some(e=>e.flags.includes('outside_store')&&e.distance_m>100),'server computes outside distance');
 await call(owner,'spa_attendance_setting_save',[...loc.slice(0,2),200,60,10,1440,settings.address]);
 check(evidence.find(e=>e.attendance_id===exception.id).geofence_snapshot.radius_m===100,'changing settings preserves old fence snapshot');
@@ -97,7 +97,7 @@ check(nightOut.flags.includes('early_departure'),'early departure compared with 
 // Missing punches can be requested but cannot auto-approve.
 const missing=await call(employee,'spa_attendance_request',[randomUUID(),null,'2026-10-08','2026-10-08T10:00:00+08:00','2026-10-08T12:00:00+08:00',0,'忘記打卡']);
 await call(owner,'spa_attendance_request_review',[missing,true,'核對門店紀錄']);
-check((await call(employee,'spa_attendance_self',range)).rows.some(r=>r.flags.includes('manual_request')&&r.status==='approved'&&!r.clock_in),'approved missing punch keeps honest lack of raw location');
+check((await call(owner,'spa_attendance_admin',range)).rows.some(r=>r.flags.includes('manual_request')&&r.status==='approved'&&!r.clock_in),'approved missing punch keeps honest lack of raw location');
 // The current punch flow keeps real GPS evidence and immutable break intervals.
 const currentPunch=(kind,coordinates,id=randomUUID())=>call(employee,'spa_attendance_punch_v2',[id,kind,...coordinates]);
 await clock('2026-10-10T18:00:00+08:00');
@@ -180,7 +180,10 @@ const semiOne=await addPending('2026-10-15'),semiTwo=await addPending('2026-10-1
 await clock('2026-10-15T23:59:59+08:00');
 await reject(()=>call(owner,'spa_attendance_queue',['2026-10-01','2026-10-15']),/ATTENDANCE_PERIOD_NOT_READY/);
 await reject(()=>call(owner,'spa_attendance_batch_review',[[{id:semiOne.id,version:semiOne.version}],'too early']),/ATTENDANCE_PERIOD_NOT_READY/);
+check(!(await call(employee,'spa_attendance_self',range)).rows.some(row=>row.id===semiOne.id),'employee cannot see unreleased first-half records');
 await clock('2026-10-16T00:00:00+08:00');
+check((await call(employee,'spa_attendance_self',range)).rows.some(row=>row.id===semiOne.id),'employee first-half records appear on the 16th');
+check(!(await call(employee,'spa_attendance_self',range)).rows.some(row=>row.id===secondHalf.id),'employee second-half records remain hidden before month end');
 await reject(()=>call(employee,'spa_attendance_queue',[null,null]));
 const queue=await call(owner,'spa_attendance_queue',['2026-10-01','2026-10-15']);
 check(queue.rows.some(row=>row.id===semiOne.id)&&!queue.rows.some(row=>row.id===secondHalf.id),'16th releases first half and keeps second half separate');

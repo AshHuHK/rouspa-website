@@ -54,7 +54,7 @@ try{
  const sampleAssignments=[
   [full,{category:'01',rank_no:2}],[trial,{category:'01',rank_no:1}],
   [monthly,{category:'02',rank_no:6,start_bps:2500}],[hourly,{category:'03'}],
-  [contractor,{category:'04',contract_from:'2026-09-01',credited_from:'2026-05-15'}],
+  [contractor,{category:'04',contract_from:'2026-09-01',credited_from:'2026-08-15'}],
  ];
  await query("insert into spa_roles(user_id,role,staff_id,active,login_name)values($1,'therapist',$2,true,'notice_test')",[employee,full]);
  await assert.rejects(()=>rpc('spa_payroll_notice_setup',[month[0]],employee),/FORBIDDEN/);
@@ -74,6 +74,7 @@ try{
  }finally{await db.exec('rollback');}
  const rule=await rpc('spa_payroll_notice_setup',[month[0]]);
  const settings=await rpc('spa_payroll_notice_get',[rule]);
+ assert.equal(settings.contractor_months,3);
  assert.deepEqual(settings.ranks.map(row=>row.monthly_base_cents),Array(6).fill(2520000));
  assert.deepEqual(settings.technician_ids,[]);
  await assert.rejects(()=>rpc('spa_payroll_rule_activate',[rule]),/PAYROLL_NOTICE_NOT_ACTIVE/);
@@ -153,6 +154,37 @@ try{
  assert.equal(Number(employeeProduct.commission_cents),Math.round(Number(employeeProduct.net_total_cents)*0.05));
 
  const customer=(await one("insert into spa_customers(name,phone) values('測試會員','0912345678') returning id")).id;
+ // Completed but unpaid service counts towards actual service hours;
+ // its net commission stays zero until payment is recorded.
+ const hoursStaff=await staff('測試完成時數','ft_junior','full_time');
+ await rpc('spa_payroll_notice_assign',[rule,hoursStaff,{category:'01',rank_no:2}]);
+ await query('insert into spa_staff_services values($1,$2,true)',[hoursStaff,regular]);
+ await sale(hoursStaff,regular,68,'2026-11-01');
+ const hoursBooking=await one(`insert into spa_appointments(request_id,customer_id,staff_id,room_id,service_id,business_date,starts_at,ends_at,blocked_until,status,service_name,service_name_snapshot,duration_minutes_snapshot,price_cents)
+ values($1,$2,$3,(select id from spa_rooms order by name limit 1),$4,'2026-11-05','2026-11-05T09:00:00+08:00','2026-11-05T11:00:00+08:00','2026-11-05T11:00:00+08:00','completed','測試完成單','測試完成單',120,200000) returning id`,[randomUUID(),customer,hoursStaff,regular]);
+ await sale(hoursStaff,regular,1,'2026-11-06');
+ const actualHours=await wage(hoursStaff);
+ assert.equal(actualHours.service_minutes,4260);
+ assert.equal(actualHours.unsettled_completed_count,1);
+ assert.equal(actualHours.service_commission_cents,5000);
+ const hoursPacket=await rpc('spa_payroll_sources',[hoursStaff,...month,rule]);
+ assert.equal(hoursPacket.sources.commission_details.find(line=>line.source_id===hoursBooking.id).net_cents,0);
+ assert.ok(hoursPacket.reconciliation.source_matches&&hoursPacket.reconciliation.formula_matches);
+ await rpc('spa_checkout_with_coupon',[randomUUID(),hoursBooking.id,0,0,null,0,'cash',null]);
+ await rpc('spa_refund',[randomUUID(),hoursBooking.id,'完成後退款測試']);
+ const refundedHours=await wage(hoursStaff);
+ assert.equal(refundedHours.service_minutes,4260,'refund does not erase physically completed service hours');
+ assert.equal(refundedHours.service_commission_cents,5000,'refunded service itself contributes no commission');
+ const retryRequest=randomUUID(),retryArgs=[retryRequest,null,[{item_type:'service',item_id:regular,quantity:1,staff_id:contractor,designated_client:false,self_sourced_client:true}],0,'cash','指定客重試測試',null,null];
+ const firstSale=await rpc('spa_pos_checkout_with_coupon',retryArgs);
+ const retrySale=await rpc('spa_pos_checkout_with_coupon',retryArgs);
+ assert.equal(firstSale.id,retrySale.id,'old cached self-sourced clients retry normalized requests idempotently');
+ const flags=await one('select designated_client_snapshot,self_sourced_client_snapshot from spa_order_items where order_id=$1',[firstSale.id]);
+ assert.ok(flags.designated_client_snapshot&&!flags.self_sourced_client_snapshot,'one designated flag preserves only one 5% bonus');
+ // POS exact telephone lookup returns only active customers and enforces POS permission.
+ assert.equal((await rpc('spa_pos_customer_lookup',['+886 912-345-678'])).id,customer);
+ assert.equal(await rpc('spa_pos_customer_lookup',['0912000000']),null);
+ await assert.rejects(()=>rpc('spa_pos_customer_lookup',['0912345678'],employee),/FORBIDDEN/);
  const packageRequest=randomUUID();
  const packageArgs=[packageRequest,customer,regular,'測試七堂券',7,1000000,'2027-11-30T23:59:59+08:00','cash'];
  await assert.rejects(()=>rpc('spa_package_sell',packageArgs),/PAYROLL_PACKAGE_SELLER_REQUIRED/);

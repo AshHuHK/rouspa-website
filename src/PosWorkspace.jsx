@@ -12,7 +12,13 @@ export default function PosWorkspace({ catalog, customers, onReload }) {
   const [discount, setDiscount] = useState('0'), [note, setNote] = useState(''), [done, setDone] = useState('');
   const [error, setError] = useState(''), [busy, setBusy] = useState(false), [coupons, setCoupons] = useState([]);
   const [coupon, setCoupon] = useState(''), [couponLoading, setCouponLoading] = useState(false), [couponError, setCouponError] = useState(false);
+  const [memberPhone,setMemberPhone]=useState(''),[member,setMember]=useState(null),[memberLoading,setMemberLoading]=useState(false),[memberError,setMemberError]=useState(''),[memberSearched,setMemberSearched]=useState(false),[lookupAttempt,setLookupAttempt]=useState(0);
   const running = useRef(false), attempt = useRef(null);
+  useEffect(()=>{let live=true;setMember(null);setCustomer('');setMemberError('');setMemberSearched(false);
+    if(memberPhone.replace(/\D/g,'').length<8){setMemberLoading(false);return;}
+    setMemberLoading(true);const timer=setTimeout(()=>rpc('spa_pos_customer_lookup',{p_phone:memberPhone}).then(value=>{if(live){setMember(value);setCustomer(value?.id||'');setMemberSearched(true);}}).catch(value=>{if(live)setMemberError(errorText(value));}).finally(()=>{if(live)setMemberLoading(false);}),300);
+    return()=>{live=false;clearTimeout(timer);};
+  },[memberPhone,lookupAttempt]);
   useEffect(() => { setCoupon(''); setCoupons([]); setCouponError(false); }, [customer]);
   useEffect(() => {
     if (busy) return;
@@ -48,13 +54,13 @@ export default function PosWorkspace({ catalog, customers, onReload }) {
   const couponDiscount = Number(coupons.find(value => value.id === coupon)?.amount_cents || 0);
   const subtotal = cart.reduce((value, item) => value + Number(item.price_cents) * item.quantity, 0);
   const total = subtotal - (discountCents ?? 0) - couponDiscount;
-  const canCheckout = !busy && !couponLoading && !couponError && cart.length > 0 && !cartInvalid && total >= 0 && discountCents != null && discountCents >= 0;
+  const canCheckout = !busy && !memberLoading && (!memberPhone.trim()||!!member) && !couponLoading && !couponError && cart.length > 0 && !cartInvalid && total >= 0 && discountCents != null && discountCents >= 0;
   async function checkout() {
     if (running.current || !canCheckout) return;
     running.current = true; setBusy(true); setError(''); setDone('');
     try {
       const payload = { p_customer: customer || null, p_items: cart.map(item => ({ item_type: item.item_type, item_id: item.id, quantity: item.quantity,
-        staff_id: item.staff_id, designated_client: !!item.designated_client, self_sourced_client: !!item.self_sourced_client })),
+        staff_id: item.staff_id, designated_client: !!(item.designated_client||item.self_sourced_client), self_sourced_client: false })),
         p_discount: discountCents, p_method: method, p_note: note, p_coupon: coupon || null, p_expected_total: total };
       const fingerprint = JSON.stringify(payload);
       if (attempt.current?.fingerprint !== fingerprint) attempt.current = { fingerprint, id: createRequestId() };
@@ -91,13 +97,13 @@ export default function PosWorkspace({ catalog, customers, onReload }) {
               {item.staff_id && !person && <option value={item.staff_id} disabled>原人員已失效，請重新選擇</option>}
               {people.map(value => <option key={value.id} value={value.id}>{value.name} · {value.job_title_name || value.title}</option>)}
             </select></Field>
-            {isService && <div className="os-check-grid">
-              <label><input type="checkbox" checked={!!item.designated_client} disabled={!!item.self_sourced_client} onChange={event => change(item.key, { designated_client: event.target.checked })}/>指定客（按職稱比例加成）</label>
-              {person?.employment_type_code === 'contractor' && <label><input type="checkbox" checked={!!item.self_sourced_client} onChange={event => change(item.key, { self_sourced_client: event.target.checked, designated_client: false })}/>承攬自帶客（採自帶客比例）</label>}
-            </div>}
+            {isService && <label className="pos-designated-check"><input type="checkbox" checked={!!(item.designated_client||item.self_sourced_client)} onChange={event=>change(item.key,{designated_client:event.target.checked,self_sourced_client:false})}/>指定客</label>}
+
           </div>;
         })}
-        <Field label="會員（可不選）"><select value={customer} onChange={event => setCustomer(event.target.value)}><option value="">散客</option>{customers.filter(value => !value.archived_at && value.status === 'active').map(value => <option key={value.id} value={value.id}>{value.name} · {value.phone}</option>)}</select></Field>
+        <div className="pos-member-search"><Field label="顧客電話（選填）"><input type="tel" inputMode="tel" autoComplete="off" maxLength={25} value={memberPhone} placeholder="輸入完整電話查找會員" onChange={event=>{setMemberPhone(event.target.value);setCustomer('');setMember(null);}} onKeyDown={event=>{if(event.key==='Enter'){event.preventDefault();setLookupAttempt(n=>n+1);}}}/></Field><div className="actions"><button type="button" disabled={memberLoading||memberPhone.replace(/\D/g,'').length<8} onClick={()=>setLookupAttempt(n=>n+1)}>查找會員</button>{memberPhone&&<button type="button" onClick={()=>{setMemberPhone('');setCustomer('');setMember(null);}}>改為散客</button>}</div>
+         {memberLoading&&<p role="status">正在查找會員…</p>}{memberError&&<p role="alert" className="alert">{memberError}</p>}{member&&<p className="pos-member-result" role="status"><strong>{member.name}</strong> · {member.customer_type==='member'?'會員':'一般顧客'} · {member.tier}<br/>儲值餘額 {money(member.balance_cents)}</p>}{!memberLoading&&memberSearched&&!member&&<p role="status">找不到此電話的有效顧客，請確認電話或改為散客。</p>}
+        </div>
         <Field label="會員優惠券"><select disabled={!customer || couponLoading} value={coupon} onChange={event => setCoupon(event.target.value)}><option value="">{couponLoading ? '讀取優惠券…' : '不使用'}</option>{coupons.map(value => <option key={value.id} value={value.id}>{value.code} · {money(value.amount_cents)}</option>)}</select></Field>
         <Field label="折扣 NT$（元）"><input type="number" min="0" step="0.01" value={discount} onChange={event => setDiscount(event.target.value)}/></Field>
         <Field label="收款方式"><select value={method} onChange={event => setMethod(event.target.value)}><option value="cash">現金</option><option value="card">刷卡</option><option value="transfer">轉帳</option></select></Field>

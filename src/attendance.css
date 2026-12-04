@@ -31,3 +31,4 @@
 .ops .attendance-batch-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-block: 18px; }
 .ops label.attendance-select { display: inline-flex; flex-direction: row; align-items: center; gap: 8px; margin: 0; }
 .ops .attendance-select input[type=checkbox] { width: 18px; height: 18px; min-height: 18px; flex-shrink: 0; }
+.attendance-simple-table table{min-width:920px;width:100%}.attendance-simple-table td{vertical-align:top}.attendance-simple-table td small{display:block}.attendance-simple-table td:nth-child(4)>div,.attendance-simple-table td:nth-child(5)>div{min-height:2.4em;white-space:nowrap}.attendance-simple-table details .attendance-row{min-width:240px}

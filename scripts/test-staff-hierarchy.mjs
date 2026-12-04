@@ -121,6 +121,7 @@ try{
  const otherStart=(await rpc('spa_availability',[service,'2026-11-28',monthly.id],null)).find(a=>a.available&&a.starts_at>slots.find(a=>a.starts_at===start).ends_at)?.starts_at || slots.filter(a=>a.available).at(-1).starts_at;
  const peer=await rpc('spa_create_booking',[randomUUID(),service,'2026-11-28',otherStart,monthly.id,'測試客乙','0912345612',0,''],null);
  const mine=await rpc('spa_admin_bookings',['2026-11-01','2026-12-31'],employee);
+ check(!Object.hasOwn(mine[0],'phone')&&!Object.hasOwn(mine[0],'customer_phone'),'employee booking response omits telephone fields');
  check(mine.length===1&&mine[0].staff_id===full.id,'date-range API only returns assigned technician bookings');
  const colleagues=await rpc('spa_admin_bookings',['2026-11-01','2026-12-31'],custom);
  check(colleagues.length===1&&colleagues[0].staff_id===monthly.id,'custom roles cannot bypass technician scope');

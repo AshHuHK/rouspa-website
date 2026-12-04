@@ -77,7 +77,7 @@ export default function PayrollNoticeEditor({rule,canManage,onReload,onPreview,o
    ['01',money(3100000)+'／月',packet.full_time_threshold_minutes],
    ['02',packet.monthly_base_cents==null?'舊版職級月薪':money(packet.monthly_base_cents)+'／月',packet.monthly_threshold_minutes],
    ['03',money(20500)+'／小時',packet.hourly_threshold_minutes],
-   ['04','滿六個月 30% → 40%',null],
+   ['04',`滿 ${packet.contractor_months??6} 個月 30% → 40%`,null],
   ].map(([id,pay,threshold])=><article className="card" key={id}><h3>{id} {categories[id]}</h3><strong>{pay}</strong>
    {threshold!==null&&<p className="muted">普通抽成從超過 {threshold/60} 個服務小時開始</p>}</article>)}</div>
   <NoticeSettings key={rule.id+':'+revision} notice={editableNotice} editable={editable} refresh={refresh}/>
