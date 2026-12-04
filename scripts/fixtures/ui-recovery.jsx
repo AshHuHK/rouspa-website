@@ -87,7 +87,7 @@ window.fetch=async(input,init={})=>{
    openAttendance.break_minutes=breaks.reduce((n,row)=>n+(Date.parse(row.ends_at)-Date.parse(row.starts_at))/60000,0);
    return response(args.p_request);
   }
-  if(name==='spa_attendance_request_quick'&&openAttendance)return response(args.p_request);
+  if(name==='spa_attendance_request_quick'&&openAttendance){fixture.correctionAttendance=args.p_attendance;return response(args.p_request);}
   if(name==='spa_staff_self')return response({profile:{id:staff.id,name:staff.name,title:'技師'},metrics:{completed:0,settled_completed:0,unsettled_completed:0,minutes:0,commission_cents:0,reviews:0,total_cents:0},lifetime_completed:0,reviews:[],daily_shifts:[],shifts:[],time_off:[]});
   if(name==='spa_booking_calendar'){
     fixture.calendarReads++;await new Promise(resolve=>setTimeout(resolve,250));

@@ -52,7 +52,7 @@ export function AttendanceEmployee({from,to,compact=false}){
   <div><span role="status" className={data.open?'attendance-state is-working':'attendance-state'}><i/>{data.open?'上班中':'未上班／已下班'}</span>{data.open&&<p>上班時間：{dateTime(data.open.clock_in)}</p>}
    <div className="attendance-punch-actions"><button className="primary attendance-punch" disabled={!canPunch('in',punchState)} onClick={()=>punch('in')}>上班打卡</button><button className="primary attendance-punch" disabled={!canPunch('out',punchState)} onClick={()=>punch('out')}>下班打卡</button></div>
   </div>
-  <CorrectionForm saved={load} disabled={busy}/>
+  <CorrectionForm row={data.open} saved={load} disabled={busy}/>
  </div>
  <div className="attendance-break-section"><h3>休息時間</h3>{data.open?<BreakRecorder key={data.open.id} attendance={data.open} rows={breaksFor(data.open.id)} disabled={busy||loading} setSaving={setSavingBreak} saved={load}/>:<p className="muted">上班打卡後可記錄休息。</p>}</div>
  {message&&<p role="status">{message}</p>}{punchError&&<p className="alert" role="alert">{punchError}</p>}<div className="attendance-summary"><span>本期核准工時 <strong>{data.rows.filter(r=>r.status==='approved').reduce((sum,r)=>sum+attendanceMinutes(r),0)} 分鐘</strong></span><span>待審核 <strong>{data.rows.filter(r=>r.status==='pending').length} 筆</strong></span></div>

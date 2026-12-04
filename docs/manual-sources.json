@@ -1,6 +1,6 @@
 {
-  "reviewed_at": "2026-12-04T16:24:10.571Z",
-  "manual_sha256": "9f130ffea51ebd388cd24c720983d0a055933808899d0eb2ee6b6a8e19d2965f",
+  "reviewed_at": "2026-12-04T16:28:06.611Z",
+  "manual_sha256": "e38de96f83e888398bf955b05796995517e4a17209ef824930348a7ba6feef86",
   "sources": {
     ".github/workflows/validate.yml": "31de911ec4585c39629e1d36cac41000f4bef723bc4b1c549478f9371d8e1395",
     "api/ask-steward.js": "8bb0f767494db39843955d7eee5ead4e1c3e374bec853f48dba2c098a9ddbeaa",
@@ -24,7 +24,7 @@
     "src/App.jsx": "b91dd93dc12f1c19b2a69f8fa829c5a0341288d26a1c1508900bcc35b26a9f55",
     "src/ApplicationBoundary.jsx": "4b15fdd0ae9930658c94dd9d8fa492aaaf217a08da285d1b0c4a2d56b53bfcdb",
     "src/AskSteward.jsx": "cc65c5f5e5c7d55179ee92d5077a2fad998d3d821af587fe162acc21ca1062a9",
-    "src/Attendance.jsx": "cb190b7bce7130d50b3f644cfb35517b10dc00438465222c3c2387c9c0864dd6",
+    "src/Attendance.jsx": "bee1b3d23d469fbb8be32b7c7c8cf34696ce448473d20039928eac135a907a8e",
     "src/BookingLookup.jsx": "7c3ab2829ba6b2fe109271b22489d96d3dc99c48fd1754020a591d515b2a6068",
     "src/BookingPortal.jsx": "8665bef34b45ce2da16c7669f8a4a99c664fd6ae15da22610dbd1d877dc3e473",
     "src/BusinessOS.jsx": "a40fa43ce21db518c035976d1f55a45f81b6460a3794fec950f8f9a02b725303",

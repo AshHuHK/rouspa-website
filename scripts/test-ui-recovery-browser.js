@@ -216,6 +216,7 @@ await expect(attendance.getByText('合計休息 120 分鐘')).toBeVisible();chec
 await expect(attendance.locator('.attendance-break-section input')).toHaveCount(0);checks++;
 await attendance.getByLabel('補打卡原因').fill('昨晚忘記打下班卡');
 await attendance.getByRole('button',{name:'送出',exact:true}).click();
+await expect.poll(()=>page.evaluate(()=>window.uiFixture.correctionAttendance)).toBe('fixture-attendance');checks++;
 await expect(attendance.getByRole('status').filter({hasText:'已送交店主審核'})).toBeVisible();checks++;
 for(const [width,countFour,countFive] of [[1440,4,4],[390,2,2]]){
  await page.setViewportSize({width,height:844});
