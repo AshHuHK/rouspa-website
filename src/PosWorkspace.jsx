@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { Empty, Field } from './OperationsShared.jsx';
-import { cents, errorText, money, rpc } from './lib/spa.js';
+import { errorText, money, rpc } from './lib/spa.js';
 import { createRequestId } from './lib/request-id.js';
 import { preserveSelectedCoupon, reconcilePosCart } from './lib/operations-drafts.js';
 import { isProductCategoryAvailable } from './lib/product-categories.js';
 import { posEligibleStaff } from './lib/staff-work-roles.js';
+import { posDiscounts, posDiscountCents } from './lib/pos-discounts.js';
 
 export default function PosWorkspace({ catalog, customers, onReload }) {
   const [section, setSection] = useState('all'), [category, setCategory] = useState('all'), [query, setQuery] = useState('');
   const [cart, setCart] = useState([]), [customer, setCustomer] = useState(''), [method, setMethod] = useState('cash');
-  const [discount, setDiscount] = useState('0'), [note, setNote] = useState(''), [done, setDone] = useState('');
+  const [discount, setDiscount] = useState('none'), [note, setNote] = useState(''), [done, setDone] = useState('');
   const [error, setError] = useState(''), [busy, setBusy] = useState(false), [coupons, setCoupons] = useState([]);
   const [coupon, setCoupon] = useState(''), [couponLoading, setCouponLoading] = useState(false), [couponError, setCouponError] = useState(false);
   const [memberPhone,setMemberPhone]=useState(''),[member,setMember]=useState(null),[memberLoading,setMemberLoading]=useState(false),[memberError,setMemberError]=useState(''),[memberSearched,setMemberSearched]=useState(false),[lookupAttempt,setLookupAttempt]=useState(0);
@@ -49,10 +50,10 @@ export default function PosWorkspace({ catalog, customers, onReload }) {
   const cartInvalid = cart.some(item => !eligible(item).some(person => person.id === item.staff_id) || (
     item.item_type === 'product' ? !products.some(value => value.id === item.id) || item.quantity > Number(item.inventory) : !services.some(value => value.id === item.id)
   ));
-  let discountCents = null;
-  try { discountCents = cents(discount || 0); } catch {}
   const couponDiscount = Number(coupons.find(value => value.id === coupon)?.amount_cents || 0);
   const subtotal = cart.reduce((value, item) => value + Number(item.price_cents) * item.quantity, 0);
+  let discountCents = null;
+  try { discountCents = posDiscountCents(subtotal, discount); } catch {}
   const total = subtotal - (discountCents ?? 0) - couponDiscount;
   const canCheckout = !busy && !memberLoading && (!memberPhone.trim()||!!member) && !couponLoading && !couponError && cart.length > 0 && !cartInvalid && total >= 0 && discountCents != null && discountCents >= 0;
   async function checkout() {
@@ -61,13 +62,13 @@ export default function PosWorkspace({ catalog, customers, onReload }) {
     try {
       const payload = { p_customer: customer || null, p_items: cart.map(item => ({ item_type: item.item_type, item_id: item.id, quantity: item.quantity,
         staff_id: item.staff_id, designated_client: !!(item.designated_client||item.self_sourced_client), self_sourced_client: false })),
-        p_discount: discountCents, p_method: method, p_note: note, p_coupon: coupon || null, p_expected_total: total };
+        p_discount_code: discount, p_method: method, p_note: note, p_coupon: coupon || null, p_expected_total: total };
       const fingerprint = JSON.stringify(payload);
       if (attempt.current?.fingerprint !== fingerprint) attempt.current = { fingerprint, id: createRequestId() };
-      const sale = await rpc('spa_pos_checkout_with_coupon', { ...payload, p_request: attempt.current.id });
+      const sale = await rpc('spa_pos_checkout_discount', { ...payload, p_request: attempt.current.id });
       attempt.current = null;
       setDone(`${sale.reference} · ${money(sale.total_cents)}`);
-      setCart([]); setDiscount('0'); setCoupon(''); setCoupons([]); setNote('');
+      setCart([]); setDiscount('none'); setCoupon(''); setCoupons([]); setNote('');
       await onReload();
     } catch (value) {
       setError(errorText(value));
@@ -105,13 +106,13 @@ export default function PosWorkspace({ catalog, customers, onReload }) {
          {memberLoading&&<p role="status">正在查找會員…</p>}{memberError&&<p role="alert" className="alert">{memberError}</p>}{member&&<p className="pos-member-result" role="status"><strong>{member.name}</strong> · {member.customer_type==='member'?'會員':'一般顧客'} · {member.tier}<br/>儲值餘額 {money(member.balance_cents)}</p>}{!memberLoading&&memberSearched&&!member&&<p role="status">找不到此電話的有效顧客，請確認電話或改為散客。</p>}
         </div>
         <Field label="會員優惠券"><select disabled={!customer || couponLoading} value={coupon} onChange={event => setCoupon(event.target.value)}><option value="">{couponLoading ? '讀取優惠券…' : '不使用'}</option>{coupons.map(value => <option key={value.id} value={value.id}>{value.code} · {money(value.amount_cents)}</option>)}</select></Field>
-        <Field label="折扣 NT$（元）"><input type="number" min="0" step="0.01" value={discount} onChange={event => setDiscount(event.target.value)}/></Field>
+        <Field label="折扣"><select value={discount} onChange={event=>setDiscount(event.target.value)}>{posDiscounts.map(choice=><option key={choice.code} value={choice.code}>{choice.label}</option>)}</select></Field>
         <Field label="收款方式"><select value={method} onChange={event => setMethod(event.target.value)}><option value="cash">現金</option><option value="card">刷卡</option><option value="transfer">轉帳</option></select></Field>
         <Field label="備註"><textarea maxLength={1000} value={note} onChange={event => setNote(event.target.value)}/></Field>
-        <div className="pos-receivable" aria-label="本次收款明細"><p><span>商品／服務小計</span><strong>{money(subtotal)}</strong></p><p><span>手動折扣</span><strong>− {money(discountCents ?? 0)}</strong></p><p><span>優惠券</span><strong>− {money(couponDiscount)}</strong></p><p className="metric"><span>本次應收（即時收款）</span><strong>{money(Math.max(0, total))}</strong></p></div>
+        <div className="pos-receivable" aria-label="本次收款明細"><p><span>商品／服務小計</span><strong>{money(subtotal)}</strong></p><p><span>{posDiscounts.find(choice=>choice.code===discount)?.label||'折扣'}</span><strong>− {money(discountCents ?? 0)}</strong></p><p><span>優惠券</span><strong>− {money(couponDiscount)}</strong></p><p className="metric"><span>本次應收（即時收款）</span><strong>{money(Math.max(0, total))}</strong></p></div>
         {couponDiscount > 0 && <p className="muted">已扣優惠券 {money(couponDiscount)}，成功收款後才核銷。</p>}
         {cartInvalid && <p className="alert">每筆服務與商品都必須指定有效人員；請核對人員資格、分類、上架狀態及庫存。</p>}
-        {(discountCents == null || discountCents < 0) && <p className="alert">折扣請填有效的新台幣金額，最多兩位小數。</p>}
+        {(discountCents == null || discountCents < 0) && <p className="alert">請選擇有效的折扣方案。</p>}
         {total < 0 && <p className="alert">總折扣不可超過本次銷售金額。</p>}
         <p className="muted">「本次應收」是這張 POS 訂單現在要完成的收款；按下確認後訂單直接記為已付款，不會建立掛帳或日後應收帳款。</p>
         <button className="primary" disabled={!canCheckout} onClick={checkout}>{busy ? '收款中…' : '確認收款'}</button>

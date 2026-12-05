@@ -14,6 +14,7 @@ export const supabase = createClient(
   { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: !isNativeOperationsApp(), flowType: 'pkce' } }
 );
 const errors = {
+  POS_DISCOUNT_INVALID: '請選擇不折扣、試營運 8 折或會員 9 折。',
   INVALID_PRODUCT_IMAGE_URL: '產品照片請使用完整的 HTTPS 網址，且不能包含帳號或密碼。',
   CUSTOMER_IDENTITY_INVALID: '姓名與手機資料無法核對，請確認原預約的完整姓名與手機，或透過私人連結／LINE 聯絡門店。',
   OPERATIONS_REQUEST_TIMEOUT: '連線等候逾時，請重新整理核對。若剛才正在儲存或收款，結果可能已保存；核對後再用相同資料重試。',

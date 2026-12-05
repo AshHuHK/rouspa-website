@@ -287,9 +287,9 @@ for(const width of [320,375,390,430,1440]){
  await page.setViewportSize({width,height:844});
  await page.goto(fixtureUrl+'?mode=home',{waitUntil:'domcontentloaded'});
  const cards=page.locator('.onsite-service-list .formula-card');
- await expect(cards).toHaveCount(3);checks++;
- await expect(cards.locator('.formula-price')).toHaveText(['NT$1,200','NT$1,200','NT$520']);checks++;
- await expect(cards.locator('.onsite-duration')).toHaveText(['60分','60分','40分']);checks++;
+ await expect(cards).toHaveCount(2);checks++;
+ await expect(cards.locator('.formula-price')).toHaveText(['NT$1,200','NT$1,200']);checks++;
+ await expect(cards.locator('.onsite-duration')).toHaveText(['60分','60分']);checks++;
  const prices=await cards.locator('.formula-price').evaluateAll(items=>items.map(el=>{
   const r=el.getBoundingClientRect(),card=el.closest('.formula-card').getBoundingClientRect();
   return {fits:r.left>=card.left&&r.right<=card.right&&el.scrollWidth<=el.clientWidth,visible:r.width>40&&r.right<=innerWidth};
@@ -371,11 +371,21 @@ for(const width of [320,1440]){
  await expect(page.getByText('承攬自帶客',{exact:false})).toHaveCount(0);checks++;
  const box=await page.getByRole('checkbox',{name:'指定客',exact:true}).boundingBox();expect(box.width).toBeGreaterThanOrEqual(28);checks++;
  await page.getByRole('checkbox',{name:'指定客',exact:true}).check();
+ await expect(page.getByLabel('折扣',{exact:true}).locator('option')).toHaveText(['不折扣','試營運 8 折','會員 9 折']);checks++;
+ await expect(page.getByLabel('折扣 NT$（元）',{exact:true})).toHaveCount(0);checks++;
+ await page.getByLabel('折扣',{exact:true}).selectOption('trial80');
+ await expect(page.getByLabel('本次收款明細')).toContainText('NT$880');checks++;
+ await page.getByLabel('折扣',{exact:true}).selectOption('member90');
+ await expect(page.getByLabel('本次收款明細')).toContainText('NT$990');checks++;
+ await expect(page.getByRole('button',{name:'確認收款',exact:true})).toBeEnabled();checks++;
  await page.getByLabel('顧客電話（選填）').fill('0912333444');
  await expect(page.getByText('電話查找會員',{exact:true})).toBeVisible();checks++;
  await page.getByRole('button',{name:'確認收款',exact:true}).click();
  await expect.poll(()=>page.evaluate(()=>window.uiFixture.posPayload?.p_customer)).toBe('lookup-customer');checks++;
  expect(await page.evaluate(()=>window.uiFixture.posPayload.p_items[0].designated_client)).toBe(true);checks++;
+ expect(await page.evaluate(()=>window.uiFixture.posPayload.p_discount_code)).toBe('member90');checks++;
+ expect(await page.evaluate(()=>window.uiFixture.posPayload.p_expected_total)).toBe(99000);checks++;
+ await expect(page.getByLabel('折扣',{exact:true})).toHaveValue('none');checks++;
  expect(await page.evaluate(()=>window.uiFixture.posPayload.p_items[0].self_sourced_client)).toBe(false);checks++;
  await page.getByLabel('顧客電話（選填）').fill('0912000000');
  await expect(page.getByText('找不到此電話的有效顧客，請確認電話或改為散客。')).toBeVisible();checks++;

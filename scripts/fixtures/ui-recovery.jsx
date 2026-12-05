@@ -49,7 +49,7 @@ window.fetch=async(input,init={})=>{
   if(name==='spa_catalog')return response(catalog);
   if(name==='spa_pos_customer_lookup')return response(args.p_phone.replace(/\D/g,'')==='0912333444'?{id:'lookup-customer',name:'電話查找會員',phone:'0912333444',customer_type:'member',tier:'一般會員',balance_cents:123400}:null);
   if(name==='spa_customer_coupons_admin')return response([]);
-  if(name==='spa_pos_checkout_with_coupon'){fixture.posPayload=args;return response({id:'fixture-sale',reference:'LOCAL-SALE',total_cents:args.p_expected_total});}
+  if(name==='spa_pos_checkout_discount'){fixture.posPayload=args;return response({id:'fixture-sale',reference:'LOCAL-SALE',total_cents:args.p_expected_total});}
   if(name==='spa_payroll_sources')return response({sources:{services:[{id:'complete-1',reference:'LOCAL-COMPLETE',date:'2026-11-10',name:'測試完成療程',duration_minutes:90,settlement_status:'unsettled'}],pos_services:[{id:'pos-1',reference:'LOCAL-POS',date:'2026-11-11',name:'測試 POS 服務',duration_minutes:60,quantity:2}]}});
   if(name==='spa_dashboard')return response({date:new Date().toISOString().slice(0,10),appointments:4,pending:0,completed:2,staff_working:1,simultaneous_capacity:4,
    ...role==='owner'?{revenue_cents:100000,unsettled_completed:0,low_stock:0}:null,next_appointments:[],today_hours:{is_open:true,opening_minute:600,closing_minute:1560,source:'weekly'}});
