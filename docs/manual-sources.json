@@ -1,6 +1,6 @@
 {
-  "reviewed_at": "2026-12-05T20:34:28.850Z",
-  "manual_sha256": "d530750291177a033894b0c0bc0aecb91a685e2e9eb018d18478ba9df07abf93",
+  "reviewed_at": "2026-12-05T20:45:50.581Z",
+  "manual_sha256": "f842786c396115250792c93bd797980f29198afa72278ad407fbb23aeacda5ed",
   "sources": {
     ".github/workflows/validate.yml": "31de911ec4585c39629e1d36cac41000f4bef723bc4b1c549478f9371d8e1395",
     "api/ask-steward.js": "8bb0f767494db39843955d7eee5ead4e1c3e374bec853f48dba2c098a9ddbeaa",
