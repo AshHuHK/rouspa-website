@@ -3,6 +3,7 @@ import { PUBLIC_SUPABASE_URL, PUBLIC_SUPABASE_KEY } from './public-config.js';
 import { createPublicRpc } from './public-rpc.js';
 import { isNativeOperationsApp, saveDownload } from './native-platform.js';
 import { createOperationsRpc } from './operations-rpc.js';
+import { createPayrollReader } from './payroll-loading.js';
 import { isInvalidSession } from './rpc-result.js';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || PUBLIC_SUPABASE_URL;
@@ -177,6 +178,7 @@ const publicErrorsEn = {
 export function errorText(error, lang = 'zh') {
   const message = error?.message || String(error);
   if (isInvalidSession(error)) return lang === 'en' ? 'Your sign-in session is invalid. Please sign in again.' : '登入狀態已失效，請重新登入。';
+  if (error?.code === '57014') return lang === 'en' ? 'The database query timed out. Please reload and try again. Reference: 57014.' : '資料庫查詢逾時，請重新載入後再試。參考代碼：57014。';
   if (lang === 'en') {
     for (const [key, value] of Object.entries(publicErrorsEn)) if (message.includes(key)) return value;
     if (error?.code === 'PGRST202' || message.includes('schema cache')) return 'Online booking is unavailable. Please contact us on LINE.';
@@ -189,6 +191,7 @@ export function errorText(error, lang = 'zh') {
   return '操作未成功，請稍後重試。若持續出現，請聯絡門店。';
 }
 export const rpc = createOperationsRpc(supabase);
+export const payrollRead = createPayrollReader(rpc);
 // Public pages must never inherit a stale employee/owner session from the same
 // browser. The same-origin relay uses only the publishable key, keeping booking,
 // lookup and member access independent from back-office authentication.

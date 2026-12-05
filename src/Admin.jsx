@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { supabase, rpc, money, cents, taipeiDate, dateTime, errorText, statusNames, exportCSV } from './lib/spa.js';
+import { supabase, rpc, payrollRead, money, cents, taipeiDate, dateTime, errorText, statusNames, exportCSV } from './lib/spa.js';
 import { sevenDayRange, rangeDays, validRange, shiftRange, dateAfter } from './lib/date-range.js';
 import { isInactiveBooking } from './lib/booking-state.js';
 import { bookingMatchesContext, reviewMatchesContext } from './lib/operations-navigation.js';
@@ -9,6 +9,7 @@ import { OperationsNotifications } from './OperationsNotifications.jsx';
 import { AskSteward } from './AskSteward.jsx';
 import { isTechnician } from './lib/staff-work-roles.js';
 import { isInvalidSession } from './lib/rpc-result.js';
+import { payrollLoadError } from './lib/payroll-loading.js';
 import { NATIVE_CATCHUP_EVENT, publicWebsiteUrl } from './lib/native-platform.js';
 import { BedSuggestion, useSession, Login, Field, MetricTiles, Modal, Empty, Method, MutationForm, PrivateLink } from './OperationsShared.jsx';
 import { StaffSelf, StaffSchedule, StaffAccountForm, StaffArchiveForm, EmployeeCustomer, staffRoleNames, payLabel, payBasisNames } from './StaffPortal.jsx';
@@ -60,9 +61,9 @@ export default function Admin() {
    setAccess(nextAccess);
    if(!nextAccess.role){setData(null);setModal(null);return;}
    if((nextAccess.role!=='owner')!==(tab==='staff-home')){setData(null);setModal(null);setTab(nextAccess.role==='owner'?'dashboard':'staff-home');return;}
-   const [cat,result]=await Promise.all([rpc('spa_catalog'),tab==='staff-home'?loadStaffSections(nextAccess,range,ownRange):tab==='dashboard'?rpc('spa_dashboard'):tab==='bookings'?rpc('spa_admin_bookings',rangeArgs(range)):tab==='self'?rpc('spa_staff_self',rangeArgs(range)):tab==='customers'?rpc('spa_customers_list'):tab==='pos'?Promise.all([rpc('spa_catalog_admin'),rpc('spa_customers_list')]).then(([store,customers])=>({store,customers})):tab==='team'?rpc('spa_team_os'):tab==='payroll'?rpc('spa_payroll_admin',{p_from:from,p_to:to,p_rule:null}):tab==='catalog'?rpc('spa_catalog_admin'):tab==='reviews'?rpc('spa_reviews_admin'):tab==='access'?rpc('spa_access_admin'):tab==='settings'?rpc('spa_settings_os'):rpc('spa_report',{p_from:from,p_to:to})]);
+   const [cat,result]=await Promise.all([rpc('spa_catalog'),tab==='staff-home'?loadStaffSections(nextAccess,range,ownRange):tab==='dashboard'?rpc('spa_dashboard'):tab==='bookings'?rpc('spa_admin_bookings',rangeArgs(range)):tab==='self'?rpc('spa_staff_self',rangeArgs(range)):tab==='customers'?rpc('spa_customers_list'):tab==='pos'?Promise.all([rpc('spa_catalog_admin'),rpc('spa_customers_list')]).then(([store,customers])=>({store,customers})):tab==='team'?rpc('spa_team_os'):tab==='payroll'?payrollRead('spa_payroll_context',{p_from:from,p_to:to,p_rule:null}):tab==='catalog'?rpc('spa_catalog_admin'):tab==='reviews'?rpc('spa_reviews_admin'):tab==='access'?rpc('spa_access_admin'):tab==='settings'?rpc('spa_settings_os'):rpc('spa_report',{p_from:from,p_to:to})]);
    if(sequence===loadSequence.current){setCatalog(cat);setData({tab,value:result});setLastUpdated(new Date());setSyncError('');}
-  }catch(e){if(sequence===loadSequence.current){if(isInvalidSession(e)){setData(null);setCatalog(null);setModal(null);setAccess(null);setAccessFailure(e);setAccessChecking(false);}else if(e.message?.includes('FORBIDDEN')){setData(null);setCatalog(null);setModal(null);try{const next=await rpc('spa_session');if(sequence===loadSequence.current)setAccess(next);}catch{if(sequence===loadSequence.current)setAccess({role:null});}setError(errorText(e));}else if(background){setSyncError('自動更新失敗，以下保留上次成功載入的資料。'+errorText(e));}else{setError(errorText(e));setData(null);}}}finally{if(sequence===loadSequence.current)setBusy(false);}
+  }catch(e){if(sequence===loadSequence.current){if(isInvalidSession(e)){setData(null);setCatalog(null);setModal(null);setAccess(null);setAccessFailure(e);setAccessChecking(false);}else if(e.message?.includes('FORBIDDEN')){setData(null);setCatalog(null);setModal(null);try{const next=await rpc('spa_session');if(sequence===loadSequence.current)setAccess(next);}catch{if(sequence===loadSequence.current)setAccess({role:null});}setError(errorText(e));}else if(background){if(tab==='payroll')setData(current=>current?.tab==='payroll'?{...current,value:{...current.value,payroll_context_stale:true}}:current);setSyncError('自動更新失敗，以下保留上次成功載入的資料。'+(tab==='payroll'?payrollLoadError(e,errorText):errorText(e)));}else{setError(tab==='payroll'?payrollLoadError(e,errorText):errorText(e));setData(null);}}}finally{if(sequence===loadSequence.current)setBusy(false);}
  }
  async function verifyAccess(){
   const sequence=loadSequence.current;

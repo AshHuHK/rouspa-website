@@ -79,8 +79,12 @@ window.fetch=async(input,init={})=>{
   if(name==='spa_reviews_admin')return response({reviews:[],feedback:[]});
   if(name==='spa_payroll_notice_get')return response(fixture.notice);
   if(name==='spa_payroll_notice_save'){fixture.noticeSave=args;fixture.notice={...fixture.notice,...args.p_settings,ranks:args.p_ranks};return response(null);}
-  if(name==='spa_payroll_admin')return response({rules:adminRules,staff:[],runs:[{id:'saved-run',rule_version_id:'rule-5',period_start:'2026-01-01',period_end:'2026-01-31',status:'finalized'}],preview:[],rates:[],tiers:[]});
-  if(name==='spa_payroll_preview')return response([]);
+  if(name==='spa_payroll_context'&&fixture.failPayrollContext)return new Response(JSON.stringify({code:'57014',message:'canceling statement due to statement timeout'}),{status:500});
+  if(name==='spa_payroll_context')return response({period_start:args.p_from,period_end:args.p_to,selected_rule_id:args.p_rule||'rule-7',preview_included:false,rules:adminRules,staff:[],runs:[{id:'saved-run',rule_version_id:'rule-5',period_start:'2026-01-01',period_end:'2026-01-31',status:'finalized'}],preview:[],rates:[],tiers:[]});
+  if(name==='spa_payroll_preview'){
+   if(fixture.failPayroll||fixture.payrollFailures>0){if(fixture.payrollFailures>0)fixture.payrollFailures--;return new Response(JSON.stringify({code:'57014',message:'canceling statement due to statement timeout'}),{status:500});}
+   return response(fixture.payrollRows||[]);
+  }
   if(name==='spa_attendance_self')return response({settings:{address:'測試門店',radius_m:100,max_accuracy_m:100},open:openAttendance,rows:[],events:[],breaks,requests:[]});
   if(name==='spa_attendance_break_add'&&openAttendance){
    breaks.push({id:args.p_request,attendance_id:args.p_attendance,starts_at:args.p_start,ends_at:args.p_end});

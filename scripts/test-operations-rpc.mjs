@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { createOperationsRpc, readSessionWithDeadline } from '../src/lib/operations-rpc.js';
 import { unwrapRpcResult, isInvalidSession } from '../src/lib/rpc-result.js';
+import { createPayrollReader, payrollLoadError } from '../src/lib/payroll-loading.js';
 import { createPublicRpc } from '../src/lib/public-rpc.js';
 
 let checks=0;
@@ -35,4 +36,25 @@ const session={user:{id:'audit-only'}};
 check(await readSessionWithDeadline({getSession:async()=>({data:{session},error:null})})===session,'existing session remains available');
 await reject(()=>readSessionWithDeadline({getSession:()=>new Promise(()=>{})},10),/OPERATIONS_REQUEST_TIMEOUT/);
 await reject(()=>readSessionWithDeadline({getSession:async()=>({data:{session:null},error:denied})}),error=>error===denied);
+const transient={code:'57014',message:'canceling statement due to statement timeout'};
+let attempts=0;
+const payroll=createPayrollReader(async(name,args)=>{attempts++;if(attempts===1)throw transient;return args;},{retryDelayMs:0});
+check(await payroll('spa_payroll_preview',args)===args&&attempts===2,'a transient payroll read retries once with unchanged arguments');
+attempts=0;
+const fails=createPayrollReader(async()=>{attempts++;throw transient;},{retryDelayMs:0});
+await reject(()=>fails('spa_payroll_context',args),error=>error===transient);
+check(attempts===2,'continuous database timeouts stop after one retry');
+for(const failure of [denied,{message:'FORBIDDEN'},{code:'PGRST202',message:'missing function'}]){
+ attempts=0;
+ await reject(()=>createPayrollReader(async()=>{attempts++;throw failure;},{retryDelayMs:0})('spa_payroll_context',args),error=>error===failure);
+ check(attempts===1,'authentication, permission and missing deployment errors do not retry');
+}
+for(const mutation of ['spa_payroll_run_save','spa_payroll_rule_activate','spa_pos_checkout_with_coupon']){
+ attempts=0;
+ await reject(()=>createPayrollReader(async()=>{attempts++;}) (mutation,args),/PAYROLL_READ_ONLY_REQUIRED/);
+ check(attempts===0,'the payroll reader rejects mutations before sending them');
+}
+check(payrollLoadError(transient,()=> 'fallback').includes('57014'),'database timeout has a visible diagnostic code');
+check(!payrollLoadError(transient,()=> 'fallback').includes(transient.message),'raw database details stay private');
+check(payrollLoadError(denied,()=> 'sign in')==='sign in','authentication retains its sign-in recovery');
 console.log(`Operations connection and recovery checks passed: ${checks}`);

@@ -86,6 +86,26 @@ try{
  await rpc('spa_payroll_notice_activate',[rule]);
  assert.equal((await one("select spa_private.payroll_notice_rule_on('2026-10-20') id")).id,oldRule);
  assert.equal((await one("select spa_private.payroll_notice_rule_on('2026-11-20') id")).id,rule);
+ // Metadata must match existing configuration without running a preview.
+ for(const version of [oldRule,rule]){
+  const previous=await rpc('spa_payroll_admin',[...month,version]);
+  const context=await rpc('spa_payroll_context',[...month,version]);
+  for(const key of Object.keys(previous).filter(key=>key!=='preview'))assert.deepEqual(context[key],previous[key],key+' configuration parity');
+  assert.deepEqual(context.preview,[]);
+  assert.equal(context.preview_included,false);
+  assert.equal(context.period_start,month[0]);assert.equal(context.period_end,month[1]);
+ }
+ assert.equal((await rpc('spa_payroll_context',[...month,null])).selected_rule_id,rule);
+ await assert.rejects(()=>rpc('spa_payroll_context',[...month,rule],employee),/FORBIDDEN/);
+ await assert.rejects(()=>rpc('spa_payroll_context',[...month,rule],null),/permission denied|FORBIDDEN/);
+ await assert.rejects(()=>rpc('spa_payroll_context',['2026-11-30','2026-11-01',rule]),/INVALID_DATE/);
+ await assert.rejects(()=>rpc('spa_payroll_context',[...month,randomUUID()]),/NOT_FOUND/);
+ await db.exec('begin');
+ try{
+  await query("select set_config('request.jwt.claim.sub',$1,true)",[owner]);
+  await db.exec("create or replace function public.spa_payroll_preview(p_from date,p_to date,p_rule uuid default null) returns jsonb language plpgsql as $$begin raise exception 'UNEXPECTED_PREVIEW_CALL'; end$$");
+  assert.equal((await one('select spa_payroll_context($1,$2,$3) packet',[...month,rule])).packet.selected_rule_id,rule);
+ }finally{await db.exec('rollback');}
  const wage=async(person,period=month,id=rule)=>(await rpc('spa_payroll_preview',[...period,id])).find(row=>row.staff_id===person);
 
  async function service(minutes,price){
