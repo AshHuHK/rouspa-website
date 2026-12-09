@@ -400,4 +400,95 @@ for(const width of [320,1440]){
  expect(book.worksheets[0].getRow(2).getCell(8).value).toBe(420);checks++;
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);checks++;
 }
+// Owner roster selection must stay additive across mouse, real touch, keyboard,
+// background reads and batch saves. Synthetic RPCs never reach production.
+for(const width of [320,390,1440]){
+ await page.setViewportSize({width,height:1000});
+ await page.goto(fixtureUrl+'?mode=roster',{waitUntil:'domcontentloaded'});
+ const roster=page.locator('#smart-roster'),calendar=roster.locator('.roster-calendar');
+ const selected=()=>calendar.locator('button[aria-pressed="true"]');
+ const dateButton=date=>calendar.getByRole('button',{name:new RegExp('^'+date+'，')});
+ const activate=async locator=>width<700?locator.tap():locator.click();
+ const editor=roster.locator('.roster-editor'),times=editor.locator('.roster-time-range select');
+ await expect(roster.getByRole('heading',{name:'智能排班日曆'})).toBeVisible();checks++;
+ const past=calendar.locator('button:disabled');
+ if(await past.count()){await expect(past.first()).toHaveAttribute('aria-pressed','false');checks++;}
+ await activate(roster.getByRole('button',{name:'下個月',exact:true}));
+ await expect(selected()).toHaveCount(0);checks++;
+ await expect(roster.getByRole('button',{name:'套用到所選日期',exact:true})).toBeDisabled();checks++;
+ const dates=await calendar.locator('button:not(.outside)').evaluateAll(buttons=>buttons.map(button=>button.getAttribute('aria-label').slice(0,10)));
+ const weekends=dates.filter(date=>[0,6].includes(new Date(date+'T00:00:00Z').getUTCDay()));
+ const weekdays=dates.filter(date=>!weekends.includes(date));
+ await editor.getByLabel('排班狀態').selectOption('true');
+ await times.nth(0).selectOption('480');await times.nth(1).selectOption('960');
+ await editor.getByLabel('備註',{exact:true}).fill('早班批次排班');
+ await activate(roster.getByRole('button',{name:'全選本月',exact:true}));
+ await expect(selected()).toHaveCount(dates.length);checks++;
+ for(const date of weekends){
+  await activate(dateButton(date));
+  await expect(dateButton(date)).toHaveAttribute('aria-pressed','false');checks++;
+ }
+ await expect(selected()).toHaveCount(weekdays.length);checks++;
+ await expect(times.nth(0)).toHaveValue('480');await expect(times.nth(1)).toHaveValue('960');checks+=2;
+ await expect(editor.getByLabel('備註',{exact:true})).toHaveValue('早班批次排班');checks++;
+ expect(await page.evaluate(()=>window.uiFixture.rosterRequests.length)).toBe(0);checks++;
+ await activate(dateButton(weekdays[0]));
+ await expect(selected()).toHaveCount(weekdays.length-1);checks++;
+ await activate(dateButton(weekdays[0]));
+ await expect(selected()).toHaveCount(weekdays.length);checks++;
+ await page.evaluate(()=>window.uiFixture.refreshRoster());
+ await expect(selected()).toHaveCount(weekdays.length);checks++;
+ await expect(times.nth(0)).toHaveValue('480');checks++;
+ await activate(roster.getByRole('button',{name:'套用到所選日期',exact:true}));
+ await expect(roster.getByRole('status').filter({hasText:/已同步/})).toBeVisible();checks++;
+ const saved=await page.evaluate(()=>window.uiFixture.rosterRequests);
+ expect(saved).toHaveLength(1);expect(saved[0]).toMatchObject({p_staff:'fixture-staff',p_dates:weekdays,p_is_working:true,p_start:480,p_end:960,p_note:'早班批次排班'});checks+=2;
+ await expect(selected()).toHaveCount(weekdays.length);checks++;
+ await activate(roster.getByRole('button',{name:'全選本月',exact:true}));
+ await activate(roster.getByRole('button',{name:'取消週六、日',exact:true}));
+ await expect(selected()).toHaveCount(weekdays.length);checks++;
+ await activate(roster.getByRole('button',{name:'清空選取',exact:true}));
+ await expect(selected()).toHaveCount(0);checks++;
+ await activate(roster.getByRole('button',{name:'只選平日',exact:true}));
+ expect(await selected().evaluateAll(buttons=>buttons.map(button=>button.getAttribute('aria-label').slice(0,10)))).toEqual(weekdays);checks++;
+ await activate(roster.getByRole('button',{name:'清空選取',exact:true}));
+ await activate(roster.getByRole('button',{name:'選擇連續日期',exact:true}));
+ await activate(dateButton(dates[6]));await activate(dateButton(dates[2]));
+ await expect(selected()).toHaveCount(5);checks++;
+ await expect(roster.getByRole('button',{name:'選擇連續日期',exact:true})).toHaveAttribute('aria-pressed','false');checks++;
+ await activate(dateButton(dates[4]));await expect(selected()).toHaveCount(4);checks++;
+ await expect(times.nth(0)).toHaveValue('480');checks++;
+ await page.evaluate(()=>{window.uiFixture.rosterFail=true;});
+ await activate(roster.getByRole('button',{name:'套用到所選日期',exact:true}));
+ await expect(roster.getByRole('alert')).toBeVisible();checks++;
+ await expect(selected()).toHaveCount(4);checks++;
+ await expect(times.nth(0)).toHaveValue('480');checks++;
+ await page.evaluate(()=>{window.uiFixture.rosterFail=false;});
+ await activate(roster.getByRole('button',{name:'清空選取',exact:true}));
+ await activate(dateButton(weekends[0]));
+ await activate(editor.getByRole('button',{name:'帶入所選單日班表',exact:true}));
+ await expect(times.nth(0)).toHaveValue('600');checks++;
+ // Keyboard toggles the date once, preserving the rest of the selection.
+ await dateButton(weekends[0]).focus();await page.keyboard.press('Space');
+ await expect(selected()).toHaveCount(0);checks++;
+ await page.keyboard.press('Enter');await expect(selected()).toHaveCount(1);checks++;
+ if(width===1440){
+  await roster.getByRole('button',{name:'清空選取',exact:true}).click();
+  const a=await dateButton(dates[8]).boundingBox(),b=await dateButton(dates[10]).boundingBox();
+  await page.mouse.move(a.x+a.width/2,a.y+a.height/2);await page.mouse.down();
+  await page.mouse.move(b.x+b.width/2,b.y+b.height/2,{steps:10});await page.mouse.up();
+  await expect(selected()).toHaveCount(3);checks++;
+  await page.mouse.move(a.x+a.width/2,a.y+a.height/2);await page.mouse.down();
+  await page.mouse.move(b.x+b.width/2,b.y+b.height/2,{steps:10});await page.mouse.up();
+  await expect(selected()).toHaveCount(0);checks++;
+ }
+ await activate(roster.getByRole('button',{name:'選擇連續日期',exact:true}));await activate(dateButton(dates[0]));
+ await roster.getByLabel('排班人員').selectOption('fixture-staff-2');
+ await expect(times.nth(0)).toHaveValue('780');checks++;
+ await expect(selected()).toHaveCount(1);checks++;
+ await expect(roster.getByRole('button',{name:'選擇連續日期',exact:true})).toHaveAttribute('aria-pressed','false');checks++;
+ await activate(roster.getByRole('button',{name:'下個月',exact:true}));
+ await expect(selected()).toHaveCount(0);checks++;
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);checks++;
+}
 return {checks,productionRequests:0};

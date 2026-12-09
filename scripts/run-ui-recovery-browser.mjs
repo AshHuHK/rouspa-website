@@ -10,7 +10,7 @@ try {
   await server.listen();
   const address=server.httpServer.address(),origin=`http://127.0.0.1:${address.port}`;
   browser=await chromium.launch({headless:true,...(process.env.SPA_BROWSER_EXECUTABLE?{executablePath:process.env.SPA_BROWSER_EXECUTABLE}:{})});
-  const context=await browser.newContext();
+  const context=await browser.newContext({hasTouch:true});
   const external=[];let embeddedMaps=0;
   await context.route('**/*',route=>{
     const url=new URL(route.request().url());

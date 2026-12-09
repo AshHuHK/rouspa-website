@@ -31,6 +31,10 @@ fixture.reminders=[
  {role_code:'part_time_monthly',name:'兼職月薪人員',reminder_text:'任選兩天平日上班。',version:1},
 ];
 fixture.notice={contractor_months:3,rule_id:'rule-8',monthly_base_cents:2520000,full_time_threshold_minutes:4200,monthly_threshold_minutes:3900,hourly_threshold_minutes:2400,step_minutes:600,technician_ids:[],assignments:[],ranks:Array.from({length:6},(_,i)=>({rank_no:i+1,full_time_start_bps:i*500,monthly_start_bps:i*500,monthly_base_cents:2520000}))};
+fixture.roster={staff:[{...staff,job_title_name:'初級技師',employment_status:'active',phone:'0912000800'},
+ {id:'fixture-staff-2',name:'第二位測試技師',active:true,job_title_name:'初級技師',employment_status:'active'}],accounts:[],time_off:[],daily_shifts:[],
+ shifts:[...Array(7).keys()].flatMap(weekday=>[{staff_id:staff.id,weekday,start_minute:600,end_minute:1080},{staff_id:'fixture-staff-2',weekday,start_minute:780,end_minute:1260}])};
+fixture.rosterRequests=[];
 window.uiFixture=fixture;
 const NativeSocket=window.WebSocket;
 window.WebSocket=class extends EventTarget {
@@ -63,6 +67,18 @@ window.fetch=async(input,init={})=>{
   if(name==='spa_staff_profile_save_v2'){fixture.hrPayload=args.p_payload;return response('saved-staff');}
   if(name==='spa_team_os')return response({schedule_reminders:fixture.reminders,staff:[{...staff,phone:'0912000800',email:null,title:'試用技師',
    employment_type_name:'正職',hire_date:null,is_bookable:true,website_visible:true}],accounts:[],shifts:[],daily_shifts:[],time_off:[]});
+  if(name==='spa_daily_shift_bulk_save'){
+   fixture.rosterRequests.push(args);
+   if(fixture.rosterFail)return new Response(JSON.stringify({message:'EXISTING_BOOKINGS'}),{status:400});
+   fixture.roster={...fixture.roster,daily_shifts:[...fixture.roster.daily_shifts.filter(row=>row.staff_id!==args.p_staff||!args.p_dates.includes(row.business_date)),
+    ...args.p_dates.map(date=>({staff_id:args.p_staff,business_date:date,is_working:args.p_is_working,start_minute:args.p_start,end_minute:args.p_end,note:args.p_note}))]};
+   return response(args.p_dates.length);
+  }
+  if(name==='spa_daily_shift_bulk_delete'){
+   fixture.rosterRestore=args;
+   fixture.roster={...fixture.roster,daily_shifts:fixture.roster.daily_shifts.filter(row=>row.staff_id!==args.p_staff||!args.p_dates.includes(row.business_date))};
+   return response(args.p_dates.length);
+  }
   if(name==='spa_schedule_reminder_save'){
    const row=fixture.reminders.find(item=>item.role_code===args.p_role);
    row.reminder_text=args.p_text.trim();row.version++;return response(null);
@@ -124,12 +140,18 @@ window.fetch=async(input,init={})=>{
   return failure();
 };
 const [{default:PosWorkspace},{default:PayrollSettlementList},{AttendanceManager}]=await Promise.all([import('../../src/PosWorkspace.jsx'),import('../../src/PayrollSettlementList.jsx'),import('../../src/Attendance.jsx')]);
+const {TeamOS}=await import('../../src/BusinessOS.jsx');
 const [{default:StaffProfileEditor},{default:PayrollNoticeEditor}]=await Promise.all([import('../../src/StaffProfileEditor.jsx'),import('../../src/PayrollNoticeEditor.jsx')]);
 const [{default:Booking},{default:Home},{default:Shop},{EmployeeSchedulePlanner},{default:Admin},{ApplicationBoundary},{supabase}]=await Promise.all([import('../../src/PublicBookingExperience.jsx'),import('../../src/App.jsx'),import('../../src/Shop.jsx'),import('../../src/StaffPortal.jsx'),import('../../src/Admin.jsx'),import('../../src/ApplicationBoundary.jsx'),import('../../src/lib/spa.js')]);
 let authListener;
 supabase.auth.getSession=async()=>{if(params.get('outcome')==='session-read'&&fixture.failSession)throw new TypeError('Failed to fetch');return {data:{session:{user:{id:'fixture-user',email:'fixture@example.invalid'}}},error:null};};
 supabase.auth.onAuthStateChange=callback=>{authListener=callback;return {data:{subscription:{unsubscribe(){}}}};};
 supabase.auth.signOut=async()=>{fixture.signedOut++;authListener?.('SIGNED_OUT',null);return {error:null};};
+function RosterFixture(){
+ const [roster,setRoster]=useState(fixture.roster);
+ fixture.refreshRoster=()=>setRoster({...fixture.roster});
+ return <div className="ops"><main><TeamOS data={roster} catalog={catalog} canManage canAccounts={false} onReload={async()=>setRoster({...fixture.roster})}/></main></div>;
+}
 function FailedScreen(){throw new Error('Synthetic render failure');}
 function Fixture(){
   const [data,setData]=useState(catalog),[version,setVersion]=useState(0);
@@ -137,6 +159,7 @@ function Fixture(){
   fixture.refreshBooking=()=>setData(current=>({...current}));
   fixture.reloadPlan=()=>setVersion(value=>value+1);
   const mode=new URLSearchParams(location.search).get('mode');
+  if(mode==='roster')return <RosterFixture/>;
   if(mode==='hr'){
     const codes=['ft_probation','ft_junior','ft_senior_junior','ft_mid','ft_senior_mid','ft_advanced'];
     const names=['試用技師','初級技師','資深初級技師','中階技師','資深中階技師','高階技師'];

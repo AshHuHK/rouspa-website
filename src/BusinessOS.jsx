@@ -166,7 +166,6 @@ function isoDate(date){return date.toISOString().slice(0,10);}
 function utcDate(value){const [y,m,d]=value.split('-').map(Number);return new Date(Date.UTC(y,m-1,d));}
 function moveDate(value,days){const date=utcDate(value);date.setUTCDate(date.getUTCDate()+days);return isoDate(date);}
 function moveMonth(value,months){const [y,m]=value.split('-').map(Number),date=new Date(Date.UTC(y,m-1+months,1));return `${date.getUTCFullYear()}-${String(date.getUTCMonth()+1).padStart(2,'0')}`;}
-function datesBetween(first,last){let start=first,end=last;if(start>end)[start,end]=[end,start];const result=[];for(let value=start;value<=end;value=moveDate(value,1))result.push(value);return result;}
 function monthCells(month){const first=`${month}-01`,date=utcDate(first),pad=(date.getUTCDay()+6)%7,start=moveDate(first,-pad),last=new Date(Date.UTC(date.getUTCFullYear(),date.getUTCMonth()+1,0)),count=pad+last.getUTCDate(),cells=count>35?42:35;return Array.from({length:cells},(_,i)=>moveDate(start,i));}
 function dateWeekday(value){return utcDate(value).getUTCDay();}
 function calendarMonthLabel(month){const [year,value]=month.split('-').map(Number);return `${year} 年 ${value} 月`;}
@@ -183,7 +182,7 @@ function SmartRoster({data,staffId,setStaffId,canManage,onReload}){
  const [weekDay,setWeekDay]=useState(1),[weekWorking,setWeekWorking]=useState(true),[weekStart,setWeekStart]=useState(600),[weekEnd,setWeekEnd]=useState(1080),[weekDirty,setWeekDirty]=useState(false);
  const weekSource=useRef({staffId:null,day:null,value:null});
  const weekly=(data.shifts||[]).filter(row=>row.staff_id===staff?.id),daily=(data.daily_shifts||[]).filter(row=>row.staff_id===staff?.id),cells=monthCells(month);
- useEffect(()=>{if(!staff)return;setMonth(today.slice(0,7));choose(today);},[staff?.id]);
+ useEffect(()=>{if(!staff)return;setMonth(today.slice(0,7));choose(today);setPickerReset(value=>value+1);},[staff?.id]);
  useEffect(()=>{
   if(busy)return;
   const incoming=weeklyRosterFields(weekly.find(row=>row.weekday===weekDay)),previous=weekSource.current;
@@ -201,13 +200,13 @@ function SmartRoster({data,staffId,setStaffId,canManage,onReload}){
  const restore=async()=>{if(!selected.length||busy)return;setBusy(true);setError('');setNotice('');try{await rpc('spa_daily_shift_bulk_delete',{p_staff:staff.id,p_dates:selected});await onReload();setNotice(`已讓 ${selected.length} 日恢復使用每週排班。`);}catch(e){setError(errorText(e));}finally{setBusy(false);}};
  const saveWeekly=async()=>{if(busy)return;setBusy(true);setError('');setNotice('');try{await rpc('spa_weekly_shift_save',{p_staff:staff.id,p_weekday:weekDay,p_is_working:weekWorking,p_start:Number(weekStart),p_end:Number(weekEnd)});setWeekDirty(false);await onReload();setNotice(`每週${'日一二三四五六'[weekDay]}排班已更新。`);}catch(e){setError(errorText(e));}finally{setBusy(false);}};
  return <section id="smart-roster" className="card roster-workspace">
-  <div className="roster-heading"><div><p className="eyebrow">SMART ROSTER</p><h2>智能排班日曆</h2><p className="muted">可直接點選或拖過日期設定上班時間；每週模板可選用，指定日期優先。儲存後同步官網可預約時段。</p></div><label>排班人員<select aria-label="排班人員" disabled={busy} value={staff.id} onChange={e=>{setSelected([]);setStaffId(e.target.value);}}>{data.staff.filter(s=>(s.employment_status||(s.active?'active':'inactive'))==='active'&&!s.archived_at).map(s=><option key={s.id} value={s.id}>{s.name} · {s.job_title_name||s.title}</option>)}</select></label></div>
+  <div className="roster-heading"><div><p className="eyebrow">SMART ROSTER</p><h2>智能排班日曆</h2><p className="muted">可一次選多個日期，再統一套用上班時間；點已選日期即可取消。儲存後同步官網可預約時段。</p></div><label>排班人員<select aria-label="排班人員" disabled={busy} value={staff.id} onChange={e=>{setSelected([]);setStaffId(e.target.value);}}>{data.staff.filter(s=>(s.employment_status||(s.active?'active':'inactive'))==='active'&&!s.archived_at).map(s=><option key={s.id} value={s.id}>{s.name} · {s.job_title_name||s.title}</option>)}</select></label></div>
   <div className="roster-layout"><div>
    <div className="roster-month-nav"><button disabled={busy} aria-label="上個月" onClick={()=>changeMonth(-1)}>‹</button><strong>{month.replace('-',' 年 ')} 月</strong><button disabled={busy} aria-label="下個月" onClick={()=>changeMonth(1)}>›</button><button disabled={busy} onClick={()=>{setMonth(today.slice(0,7));choose(today);setPickerReset(value=>value+1);}}>今天</button></div>
-   <RosterDatePicker key={`${staff.id}:${month}:${pickerReset}`} cells={cells} month={month} today={today} selected={selected} scheduleFor={scheduleFor} onSelectDate={choose} onSelectRange={(first,last)=>setSelected(datesBetween(first,last))}/>
+   <RosterDatePicker key={`${staff.id}:${month}:${pickerReset}`} cells={cells} month={month} today={today} lastDate={dateAfter(366,today)} selected={selected} scheduleFor={scheduleFor} disabled={busy} onChange={dates=>{setSelected(dates);setError('');setNotice('');}}/>
    <div className="roster-legend"><span><i className="weekly"/>每週設定</span><span><i className="override"/>指定日期</span><span><i className="off"/>休班</span></div>
   </div><aside className="roster-editor">
-   <div><p className="eyebrow">SELECTED DATES</p><h3>{!selected.length?'請先選擇日期':selected.length===1?selected[0]:`${selected[0]} ～ ${selected[selected.length-1]}`}</h3><p className="muted">已選 {selected.length} 日；手機可用「選擇連續日期」點起日與迄日，滑鼠可拖選。</p></div>
+   <div><p className="eyebrow">SELECTED DATES</p><h3>{!selected.length?'請先選擇日期':selected.length===1?selected[0]:`${selected[0]} ～ ${selected[selected.length-1]}`}</h3><p className="muted">已選 {selected.length} 日，沿用下方設定。未選日期不會變更。</p><button type="button" disabled={busy||selected.length!==1} onClick={()=>choose(selected[0])}>帶入所選單日班表</button></div>
    <Field label="排班狀態"><select disabled={!canManage||busy} value={String(working)} onChange={e=>setWorking(e.target.value==='true')}><option value="true">上班／開放預約</option><option value="false">休班／不開放預約</option></select></Field>
    {working&&<TimeRange start={start} end={end} setStart={setStart} setEnd={setEnd} disabled={!canManage||busy}/>}<Field label="備註"><input disabled={!canManage||busy} maxLength={500} value={note} onChange={e=>setNote(e.target.value)} placeholder={working?'例如：連續早班':'例如：排休'}/></Field>
    {error&&<p role="alert" className="alert">{error}</p>}{notice&&<p role="status" className="success">{notice}</p>}{canManage&&<div className="actions"><button className="primary" disabled={busy||!selected.length} onClick={saveDaily}>{busy?'儲存中…':'套用到所選日期'}</button><button disabled={busy||!selected.length} onClick={restore}>恢復每週設定</button></div>}
