@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { preserveSelectedCoupon, reconcilePosCart, weeklyRosterFields, reconcileWeeklyRoster } from '../src/lib/operations-drafts.js';
+import { preserveSelectedCoupon, reconcilePosCart, weeklyRosterFields, reconcileWeeklyRoster, applyStaffSchedule, reconcileStaffSchedule } from '../src/lib/operations-drafts.js';
 
 let checks = 0;
 const check = (actual, expected, message) => { assert.deepEqual(actual, expected, message);checks++; };
@@ -27,4 +27,22 @@ check(reconcileWeeklyRoster(old, draft, updated, { dirty: true, reset: true }), 
 check(reconcileWeeklyRoster(old, draft, draft, { dirty: true }), { draft, dirty: false, officialChanged: true }, 'matching saved official hours clears the dirty marker');
 check(weeklyRosterFields(null), { working: false, start: 600, end: 1080 }, 'a missing weekly shift has the standard off-day editor defaults');
 check(reconcileWeeklyRoster(old, { working: false, start: 600, end: 1080 }, updated, { dirty: true }).draft.working, false, 'unsaved fixed rest-day choice survives an official update');
+const days=[{business_date:'2027-01-04',is_working:true,start_minute:600,end_minute:1080,can_turn_off:true},{business_date:'2027-01-05',is_working:true,start_minute:600,end_minute:1080,can_turn_off:false}];
+const schedule=Object.fromEntries(days.map(day=>[day.business_date,{...day}]));
+const staged=applyStaffSchedule(schedule,['2027-01-04'],{is_working:true,start_minute:497,end_minute:960});
+check(staged['2027-01-04'].start_minute,497,'batch staging keeps minute precision');
+check(staged['2027-01-05'],schedule['2027-01-05'],'unselected days are unchanged');
+check(schedule['2027-01-04'].start_minute,600,'staging does not mutate the official draft');
+assert.throws(()=>applyStaffSchedule(schedule,days.map(day=>day.business_date),{is_working:false,start_minute:600,end_minute:1080}),/EXISTING_BOOKINGS/);checks++;
+check(schedule['2027-01-04'].is_working,true,'a booked date rejects the entire rest-day staging');
+assert.throws(()=>applyStaffSchedule(schedule,[],{is_working:true,start_minute:600,end_minute:1080}),/INVALID_SCHEDULE/);checks++;
+assert.throws(()=>applyStaffSchedule(schedule,['2027-01-04'],{is_working:true,start_minute:960,end_minute:600}),/INVALID_SCHEDULE/);checks++;
+assert.throws(()=>applyStaffSchedule(schedule,['2027-02-01'],{is_working:true,start_minute:600,end_minute:1080}),/INVALID_SCHEDULE/);checks++;
+const incoming=days.map(day=>({...day,start_minute:720,end_minute:1200,appointment_count:1,can_turn_off:false}));
+const merged=reconcileStaffSchedule(staged,days,incoming,true);
+check(merged['2027-01-04'].start_minute,497,'an edited local day survives a background read');
+check(merged['2027-01-04'].can_turn_off,false,'server booking restrictions refresh even on locally edited days');
+check(merged['2027-01-05'].start_minute,720,'untouched dates get the latest owner changes');
+check(reconcileStaffSchedule(staged,days,incoming,false)['2027-01-04'].start_minute,720,'a successful save can replace the draft with the official result');
+check(Object.keys(reconcileStaffSchedule(staged,days,[{...days[0],business_date:'2027-02-01'}],true)),['2027-02-01'],'a new month never inherits old dates');
 console.log(`Operations draft checks passed: ${checks}`);

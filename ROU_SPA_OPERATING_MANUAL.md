@@ -344,10 +344,12 @@
 
 員工登入後在「我的薪資與績效 → 下月班表」操作。每月**台灣伺服器日期 1–7 日**可改**下個月整月**，8 日 00:00 起不接受自助提交。月份、期限及是否鎖定以伺服器為準，改手機日期不能延長。
 
-1. 點選某天，選「上班／開放預約」或「休班／不開放預約」。上班時填開始、結束。
-2. 調整其他日期。這些是畫面草稿，尚未改變正式班表。
-3. 按「完成修改並同步」，一次送出下個月所有日期，成功後直接寫入正式每日班表，門店／營運總表／公開空檔同步。
-4. 查看提交版本與時間；1–7 日可以再改再提交，成功版本加一。
+1. 日期採多選：點一下加入、再點一下取消，其他日期及已填時間都保留。可「全選本月」後逐一取消週末，或直接用「取消週六、日」「只選平日」「清空選取」。連續日期可點起日、迄日，完成後回到一般多選；滑鼠可拖曳加入／取消，手機保留正常捲動，鍵盤可用 Enter／空白鍵。
+2. 設定上班／休班及開始、結束時間，按「套用到所選日期」，一次更新所選日期的**畫面草稿**，尚未改變正式班表。可分批套用不同班別，已套用的其他日期保留。未選日期維持原草稿；取消選取不會自動改成休班。若週末原本上班，須另選週末套用休班。需要複用單日既有時間時，只選該日再按「帶入所選單日班表」。
+3. 按「完成修改並同步」，一次送出下個月所有日期，成功後寫入正式每日班表，門店／營運總表／公開空檔同步。若又改了時間或狀態，須先套用，避免漏交尚未套用的設定。儲存中不能更換選取或時間。
+4. 查看提交版本與時間；1–7 日可以再改再提交，成功版本加一。套用或提交失敗時日期與草稿保留。背景讀取保留有修改的日期、選取及時間，未修改日期會更新店主最新安排；既有預約等限制也會重新讀取。切換月份不沿用上一月份的草稿。
+
+「全選本月」在技師頁指伺服器回傳的下月排班月份。這些多選及批次套用只在開放編輯期提供；8 日起仍逐日填更動原因、送申請，不會因批次工具繞過鎖定。所選日有未結束預約時，批次改休班會整批拒絕；縮短時間等衝突仍由正式提交再檢查。
 
 提交必須包含下月每一天且不重複，不接受零散一天或不同月份。任何一天無效／衝突時整次不成功，需修正再交。
 
@@ -383,7 +385,7 @@
 
 「休假／封鎖」以完整開始、結束時間封鎖，可用於請假、休息、訓練等，不等同整日休班。新增／修改不能與上述未結束預約相交。店面每週或特殊日期營業修改同樣不能讓未結束預約落在店休或營業範圍外。系統不會自動調顧客時間來配合班表。
 
-來源：[職務提醒及自由排班](supabase/migrations/202611260002_free_scheduling_and_role_reminders.sql)、[提醒 UI](src/ScheduleReminders.jsx)、[員工操作畫面](src/StaffPortal.jsx) `EmployeeSchedulePlanner`；[自助期間、申請及讀取](supabase/migrations/202610070001_staff_schedule_booking_flow.sql) `spa_staff_schedule_plan`／`spa_staff_schedule_request`／`spa_schedule_admin`／`spa_schedule_policy_save`；[最新提交與核准及共同衝突保護](supabase/migrations/202610080002_booking_schedule_consistency.sql) `spa_staff_schedule_submit`／`spa_staff_schedule_request_review`／`roster_booking_guard`／`leave_booking_guard`／`store_booking_guard`；[店主批次與週模板](supabase/migrations/202610050001_member_rewards_smart_roster.sql) `spa_weekly_shift_save`／`spa_daily_shift_bulk_save`／`spa_daily_shift_bulk_delete`；[店主畫面](src/BusinessOS.jsx) `ScheduleReviewPanel`／`SmartRoster`；[店主日期選擇](src/RosterDatePicker.jsx)。
+來源：[職務提醒及自由排班](supabase/migrations/202611260002_free_scheduling_and_role_reminders.sql)、[提醒 UI](src/ScheduleReminders.jsx)、[員工操作畫面](src/StaffPortal.jsx) `EmployeeSchedulePlanner`；[自助期間、申請及讀取](supabase/migrations/202610070001_staff_schedule_booking_flow.sql) `spa_staff_schedule_plan`／`spa_staff_schedule_request`／`spa_schedule_admin`／`spa_schedule_policy_save`；[最新提交與核准及共同衝突保護](supabase/migrations/202610080002_booking_schedule_consistency.sql) `spa_staff_schedule_submit`／`spa_staff_schedule_request_review`／`roster_booking_guard`／`leave_booking_guard`／`store_booking_guard`；[店主批次與週模板](supabase/migrations/202610050001_member_rewards_smart_roster.sql) `spa_weekly_shift_save`／`spa_daily_shift_bulk_save`／`spa_daily_shift_bulk_delete`；[店主畫面](src/BusinessOS.jsx) `ScheduleReviewPanel`／`SmartRoster`；[店主日期選擇](src/RosterDatePicker.jsx)、[員工與店主共用的多選工具](src/RosterSelection.jsx)、[批次草稿及背景保留](src/lib/operations-drafts.js)。
 
 <a id="calendar"></a>
 

@@ -26,3 +26,31 @@ export function reconcileWeeklyRoster(previous, draft, incoming, { reset = false
     officialChanged: preserve && !!previous && !sameWeeklyRoster(previous, incoming),
   };
 }
+
+export function scheduleDayChanged(local, official) {
+  return !!local && !!official && (local.is_working !== official.is_working
+    || Number(local.start_minute) !== Number(official.start_minute)
+    || Number(local.end_minute) !== Number(official.end_minute));
+}
+
+export function reconcileStaffSchedule(draft, previousDays, incomingDays, preserveDraft) {
+  const previous = Object.fromEntries(previousDays.map(day => [day.business_date, day]));
+  return Object.fromEntries(incomingDays.map(day => {
+    const local = draft[day.business_date];
+    const keep = preserveDraft && scheduleDayChanged(local, previous[day.business_date]);
+    return [day.business_date, keep ? { ...day, is_working: local.is_working,
+      start_minute: local.start_minute, end_minute: local.end_minute } : { ...day }];
+  }));
+}
+
+// Validate the whole selection before staging anything. Booking restrictions
+// are refreshed from the server and checked again when the month is submitted.
+export function applyStaffSchedule(draft, dates, editor) {
+  const start = Number(editor.start_minute), end = Number(editor.end_minute);
+  if (!dates.length || typeof editor.is_working !== 'boolean'
+    || !Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end <= start || end > 2880
+    || dates.some(date => !draft[date])) throw new Error('INVALID_SCHEDULE');
+  if (!editor.is_working && dates.some(date => draft[date].can_turn_off === false)) throw new Error('EXISTING_BOOKINGS');
+  return { ...draft, ...Object.fromEntries(dates.map(date => [date, { ...draft[date],
+    is_working: editor.is_working, start_minute: start, end_minute: end }])) };
+}

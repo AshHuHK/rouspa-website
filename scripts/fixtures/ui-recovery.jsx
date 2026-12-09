@@ -131,11 +131,20 @@ window.fetch=async(input,init={})=>{
     fixture.shopReads++;if(fixture.failShop)return failure();
     return response({categories:[{id:'hair',name:'髮浴'},{id:'tea',name:'茶飲'}],products:[{id:'hair-product',category_id:'hair',name:'測試洗髮',price_cents:10000,inventory:1},{id:'tea-product',category_id:'tea',name:'測試茶飲',price_cents:20000,inventory:1}]});
   }
+  if(name==='spa_staff_schedule_submit'){
+   fixture.staffSubmit=args;
+   fixture.staffSubmits=(fixture.staffSubmits||0)+1;
+   if(fixture.staffLocked)return response({error:'SCHEDULE_LOCKED'});
+   if(fixture.staffSubmitFail)return response({error:'EXISTING_BOOKINGS'});
+   fixture.staffOfficial=args.p_days.map(day=>({business_date:day.date,is_working:day.is_working,start_minute:day.start_minute,end_minute:day.end_minute,appointment_count:0,can_turn_off:true}));
+   return response({version:fixture.staffSubmits});
+  }
+  if(name==='spa_staff_schedule_request'){fixture.staffRequest=args;return response('request-saved');}
   if(name==='spa_staff_schedule_plan'){
     fixture.planReads++;if(fixture.failPlan)return failure();
     const d=new Date(),month=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,1)).toISOString().slice(0,7);
     const [y,m]=month.split('-').map(Number);
-    return response({target_month:`${month}-01`,edit_open:true,scheduling_mode:'free',schedule_reminder:(()=>{const row=fixture.reminders.find(item=>item.role_code===fixture.scheduleRole);return {...row,text:row.reminder_text};})(),days:Array.from({length:new Date(Date.UTC(y,m,0)).getUTCDate()},(_,i)=>({business_date:`${month}-${String(i+1).padStart(2,'0')}`,is_working:true,start_minute:600,end_minute:1560,appointment_count:0,off_count:0,can_turn_off:true})),requests:[]});
+    return response({target_month:`${fixture.staffMonth||month}-01`,edit_open:!(params.has('locked')||fixture.staffLocked),scheduling_mode:'free',schedule_reminder:(()=>{const row=fixture.reminders.find(item=>item.role_code===fixture.scheduleRole);return {...row,text:row.reminder_text};})(),days:fixture.staffOfficial||Array.from({length:new Date(Date.UTC(y,m,0)).getUTCDate()},(_,i)=>({business_date:`${month}-${String(i+1).padStart(2,'0')}`,is_working:true,start_minute:600,end_minute:1560,appointment_count:0,off_count:0,can_turn_off:true})),requests:[]});
   }
   return failure();
 };

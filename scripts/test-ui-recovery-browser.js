@@ -491,4 +491,107 @@ for(const width of [320,390,1440]){
  await expect(selected()).toHaveCount(0);checks++;
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);checks++;
 }
+for(const width of [320,390,1440]){
+ await page.setViewportSize({width,height:1000});await page.goto(fixtureUrl+'?mode=staff',{waitUntil:'domcontentloaded'});
+ const planner=page.locator('#my-schedule'),calendar=planner.locator('.schedule-month-grid'),editor=planner.locator('.schedule-self-editor');
+ const selected=()=>calendar.locator('button[aria-pressed="true"]');
+ const dateButton=date=>calendar.getByRole('button',{name:new RegExp('^'+date+'，')});
+ const activate=async locator=>width<700?locator.tap():locator.click();
+ await expect(calendar.locator('button')).not.toHaveCount(0);
+ const dates=await calendar.locator('button').evaluateAll(buttons=>buttons.map(button=>button.getAttribute('aria-label').slice(0,10)));
+ const weekends=dates.filter(date=>[0,6].includes(new Date(date+'T00:00:00Z').getUTCDay())),weekdays=dates.filter(date=>!weekends.includes(date));
+ await editor.getByLabel('開始',{exact:true}).fill('08:17');await editor.getByLabel('結束',{exact:true}).fill('16:02');await editor.getByLabel('結束日期',{exact:true}).selectOption('0');
+ await activate(planner.getByRole('button',{name:'全選本月',exact:true}));
+ await expect(selected()).toHaveCount(dates.length);checks++;
+ for(const date of weekends){await activate(dateButton(date));await expect(dateButton(date)).toHaveAttribute('aria-pressed','false');checks++;}
+ await expect(selected()).toHaveCount(weekdays.length);checks++;
+ await expect(editor.getByLabel('開始',{exact:true})).toHaveValue('08:17');checks++;
+ await expect(editor.getByLabel('結束',{exact:true})).toHaveValue('16:02');checks++;
+ expect(await page.evaluate(()=>window.uiFixture.staffSubmits||0)).toBe(0);checks++;
+ await activate(planner.getByRole('button',{name:'套用到所選日期',exact:true}));
+ await expect(dateButton(weekdays[0])).toHaveAttribute('aria-label',new RegExp('上班 08:17至16:02'));checks++;
+ await expect(dateButton(weekends[0])).toHaveAttribute('aria-label',new RegExp('上班 10:00至翌日 02:00'));checks++;
+ expect(await page.evaluate(()=>window.uiFixture.staffSubmits||0)).toBe(0);checks++;
+ await expect(planner.getByRole('status').filter({hasText:'已套用'})).toContainText('草稿');checks++;
+ await page.evaluate(()=>window.uiFixture.reloadPlan());
+ await expect(selected()).toHaveCount(weekdays.length);checks++;
+ await expect(dateButton(weekdays[0])).toHaveAttribute('aria-label',new RegExp('上班 08:17至16:02'));checks++;
+ await editor.getByLabel('開始',{exact:true}).fill('08:18');
+ await expect(planner.getByRole('button',{name:'完成修改並同步',exact:true})).toBeDisabled();checks++;
+ await activate(planner.getByRole('button',{name:'套用到所選日期',exact:true}));
+ await expect(planner.getByRole('button',{name:'完成修改並同步',exact:true})).toBeEnabled();checks++;
+ await activate(planner.getByRole('button',{name:'完成修改並同步',exact:true}));
+ await expect(planner.getByRole('status').filter({hasText:'下月班表已完成提交'})).toBeVisible();checks++;
+ const payload=await page.evaluate(()=>window.uiFixture.staffSubmit);
+ expect(payload.p_days).toHaveLength(dates.length);checks++;
+ expect(payload.p_days.filter(day=>weekdays.includes(day.date)).every(day=>day.is_working&&day.start_minute===498&&day.end_minute===962)).toBe(true);checks++;
+ expect(payload.p_days.filter(day=>weekends.includes(day.date)).every(day=>day.is_working&&day.start_minute===600&&day.end_minute===1560)).toBe(true);checks++;
+ expect(await page.evaluate(()=>window.uiFixture.staffSubmits)).toBe(1);checks++;
+ await expect(selected()).toHaveCount(weekdays.length);checks++;
+ await expect(planner.getByRole('button',{name:'完成修改並同步',exact:true})).toBeDisabled();checks++;
+ await activate(planner.getByRole('button',{name:'全選本月',exact:true}));await activate(planner.getByRole('button',{name:'取消週六、日',exact:true}));
+ await expect(selected()).toHaveCount(weekdays.length);checks++;
+ await activate(planner.getByRole('button',{name:'清空選取',exact:true}));await expect(selected()).toHaveCount(0);checks++;
+ await expect(planner.getByRole('button',{name:'套用到所選日期',exact:true})).toBeDisabled();checks++;
+ await activate(planner.getByRole('button',{name:'只選平日',exact:true}));await expect(selected()).toHaveCount(weekdays.length);checks++;
+ await editor.getByLabel('排班狀態',{exact:true}).selectOption('false');
+ await activate(planner.getByRole('button',{name:'套用到所選日期',exact:true}));
+ await expect(dateButton(weekdays[0])).toHaveAttribute('aria-label',new RegExp('休班'));checks++;
+ await page.evaluate(()=>{window.uiFixture.staffSubmitFail=true;});
+ await activate(planner.getByRole('button',{name:'完成修改並同步',exact:true}));
+ await expect(planner.getByRole('alert')).toBeVisible();checks++;
+ await expect(selected()).toHaveCount(weekdays.length);checks++;
+ await expect(dateButton(weekdays[0])).toHaveAttribute('aria-label',new RegExp('休班'));checks++;
+ await page.evaluate(()=>{window.uiFixture.staffSubmitFail=false;});
+ await activate(planner.getByRole('button',{name:'清空選取',exact:true}));
+ await activate(planner.getByRole('button',{name:'選擇連續日期',exact:true}));
+ await activate(dateButton(dates[5]));await activate(dateButton(dates[1]));
+ await expect(selected()).toHaveCount(5);checks++;
+ await activate(dateButton(dates[3]));await expect(selected()).toHaveCount(4);checks++;
+ await activate(planner.getByRole('button',{name:'清空選取',exact:true}));
+ await activate(dateButton(dates[0]));await dateButton(dates[0]).focus();await page.keyboard.press('Space');
+ await expect(selected()).toHaveCount(0);checks++;
+ await page.keyboard.press('Enter');await expect(selected()).toHaveCount(1);checks++;
+ if(width===1440){
+  await activate(planner.getByRole('button',{name:'清空選取',exact:true}));
+  const a=await dateButton(dates[8]).boundingBox(),b=await dateButton(dates[10]).boundingBox();
+  await page.mouse.move(a.x+a.width/2,a.y+a.height/2);await page.mouse.down();await page.mouse.move(b.x+b.width/2,b.y+b.height/2,{steps:10});await page.mouse.up();
+  await expect(selected()).toHaveCount(3);checks++;
+ }
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);checks++;
+}
+// Booked dates reject an entire bulk rest edit. Background reads keep edited
+// days, refresh untouched days, and still replace booking restrictions.
+await page.goto(fixtureUrl+'?mode=staff',{waitUntil:'domcontentloaded'});
+await expect(page.locator('.schedule-month-grid button')).not.toHaveCount(0);
+await page.evaluate(()=>{
+ const buttons=[...document.querySelectorAll('.schedule-month-grid button')],dates=buttons.map(b=>b.getAttribute('aria-label').slice(0,10));
+ window.uiFixture.staffOfficial=dates.map((date,i)=>({business_date:date,is_working:true,start_minute:600,end_minute:1560,can_turn_off:i!==1,appointment_count:i===1?1:0,off_count:0}));window.uiFixture.reloadPlan();
+});
+await expect(page.locator('.schedule-month-grid button').nth(1)).toHaveAttribute('aria-label',/1 筆預約$/);
+await page.getByRole('button',{name:'全選本月',exact:true}).click();
+await page.getByLabel('排班狀態',{exact:true}).selectOption('false');
+await page.getByRole('button',{name:'套用到所選日期',exact:true}).click();
+await expect(page.getByRole('alert')).toContainText('這次沒有套用');checks++;
+await expect(page.locator('.schedule-month-grid button.off')).toHaveCount(0);checks++;
+await page.getByRole('button',{name:'清空選取',exact:true}).click();
+await page.locator('.schedule-month-grid button').first().click();
+await page.getByLabel('排班狀態',{exact:true}).selectOption('true');
+await page.getByLabel('開始',{exact:true}).fill('08:00');
+await page.getByRole('button',{name:'套用到所選日期',exact:true}).click();
+await page.evaluate(()=>{window.uiFixture.staffOfficial=window.uiFixture.staffOfficial.map(row=>({...row,start_minute:720}));window.uiFixture.reloadPlan();});
+await expect(page.locator('.schedule-month-grid button').first()).toHaveAttribute('aria-label',/上班 08:00/);checks++;
+await expect(page.locator('.schedule-month-grid button').nth(2)).toHaveAttribute('aria-label',/上班 12:00/);checks++;
+await page.evaluate(()=>{window.uiFixture.staffLocked=true;window.uiFixture.reloadPlan();});
+await expect(page.getByRole('button',{name:'全選本月',exact:true})).toHaveCount(0);checks++;
+await expect(page.getByRole('button',{name:'套用到所選日期',exact:true})).toHaveCount(0);checks++;
+await expect(page.getByRole('button',{name:'完成修改並同步',exact:true})).toHaveCount(0);checks++;
+await page.locator('.schedule-month-grid button').nth(2).click();
+await expect(page.locator('.schedule-month-grid button[aria-pressed="true"]')).toHaveCount(1);checks++;
+await page.getByLabel('開始',{exact:true}).fill('13:17');await page.getByLabel('結束',{exact:true}).fill('19:02');await page.getByLabel('結束日期',{exact:true}).selectOption('0');
+await page.getByLabel('更動原因').fill('調整下月班別');
+await page.getByRole('button',{name:'送出更動申請',exact:true}).click();
+await expect.poll(()=>page.evaluate(()=>window.uiFixture.staffRequest?.p_start)).toBe(797);checks++;
+expect(await page.evaluate(()=>window.uiFixture.staffRequest.p_end)).toBe(1142);checks++;
+expect(await page.evaluate(()=>window.uiFixture.staffSubmits||0)).toBe(0);checks++;
 return {checks,productionRequests:0};
