@@ -1,6 +1,6 @@
 {
-  "reviewed_at": "2026-12-09T17:27:34.599Z",
-  "manual_sha256": "67ac308b2845ca0928bde0f8edd2c997178d41a3d648d3baaf5bfa22ec8d704a",
+  "reviewed_at": "2026-12-10T16:54:39.044Z",
+  "manual_sha256": "a83add4f98e58b31fdc06c2f49e89a7ae48eb819c993614d20e471aa308da577",
   "sources": {
     ".github/workflows/validate.yml": "31de911ec4585c39629e1d36cac41000f4bef723bc4b1c549478f9371d8e1395",
     "api/ask-steward.js": "8bb0f767494db39843955d7eee5ead4e1c3e374bec853f48dba2c098a9ddbeaa",
@@ -15,7 +15,7 @@
     "ios/App/App/SceneDelegate.swift": "bce9fcdc2e668cf258f2c3f250cfc06884b55beaefb82fde26c7600815631ad0",
     "ios/App/CapApp-SPM/Package.swift": "ce5ec58445268f486efe8c66c555225fce807c9eeb81389b406e1f899bf8d8e9",
     "mobile/index.html": "b229f85c862352b799628a8969cc154ddfd21461d409d2e71648be734f1b75f6",
-    "package.json": "985882a3da438a612fb3eb7db0f5e7c33b8f5a37f5a37b23303d19bbed241a2d",
+    "package.json": "ff47b64cd305da502e50d328e518374511e9337fe568a2cd8e549606de82e8a8",
     "server/ask-steward.mjs": "9423a947348adc675b4eb7c1c0d861366b5563a324c8f1d1d173f45a9e0eef58",
     "server/public-rpc.mjs": "253b17894fc66a00d4204922e09eb2a21a9fd5fb44333a34962adc17a146ebb2",
     "server/steward-context.mjs": "e62a4042d4e2ddb75261018f5caf57ee424f2da7794225fc67f773169691f74b",
@@ -27,7 +27,7 @@
     "src/Attendance.jsx": "bee1b3d23d469fbb8be32b7c7c8cf34696ce448473d20039928eac135a907a8e",
     "src/BookingLookup.jsx": "7c3ab2829ba6b2fe109271b22489d96d3dc99c48fd1754020a591d515b2a6068",
     "src/BookingPortal.jsx": "8665bef34b45ce2da16c7669f8a4a99c664fd6ae15da22610dbd1d877dc3e473",
-    "src/BusinessOS.jsx": "d367bf6c9b06951bd3f7f4b8a0f0c3a4016b5127039555dbb66f4405d0f1a63d",
+    "src/BusinessOS.jsx": "746c2886f57ce89061afdc107eb1a47a5744e88fda4c332a4a249e566f6da282",
     "src/Contact.jsx": "772896bcaec3cb7e6e918c74eedfe986e552af8ff7c8ea41f5d9c5d93dd4730d",
     "src/HeadCareQuiz.jsx": "2bd21c89127e254696d3cb06c7d6bec70dc37e6320910c0871b75b84e58fa147",
     "src/Member.jsx": "644b4ee4441b17bd30cc1aa1be2b00b9cbfde7be0c56919f86e4d1e46c906523",
@@ -75,7 +75,7 @@
     "src/lib/product-media.js": "b797c9422cee9a31f87f4f711cc35406d1d4d91841f9b00dcf34b81e901345f7",
     "src/lib/public-booking-presentation.js": "c87b141812bc85e20c91b7db3cf287ea90661190cc18be13c3ac6f89986ee684",
     "src/lib/public-config.js": "fc7998d680656d6aa366d55790ff1349aec4094a3a62d6f874984bf7cf232b12",
-    "src/lib/public-copy.js": "6d0ba448b68bf06ce024ab05f3c241584b5b61670ffd90b6dc43a06af9870faf",
+    "src/lib/public-copy.js": "d967b2426503fad036a8e1c4ff6d236d27b5946f0243a82f3979a972a9fc8a28",
     "src/lib/public-data.js": "372213c6ff80c8c75b9da7518a3fd819a38678b76db57a238e8cc7c0bee6ca0a",
     "src/lib/public-rpc.js": "f6e399df4d63b9e0abebcad5731b32b22c83c4fa43cb0d56ea1201a0556651ce",
     "src/lib/rebooking.js": "dec9db36126aaa32b348f38ceec3e54e8501542a7c33fc52d71a75fc9481b6b1",
@@ -154,6 +154,7 @@
     "supabase/migrations/202612040001_completed_hours_attendance_pos.sql": "2f1de8d4fe9accb52b5b2b0f2b93a44a7935a30a9418f36d79f13977e2dc2b07",
     "supabase/migrations/202612050001_payroll_read_context.sql": "0bd84fa567d982645927aa813b925e81059712520252fa01c2fa85e6fc768166",
     "supabase/migrations/202612050002_pos_discount_choices.sql": "6398feceea6db52acdc6174b8c958bb50de914dcf95044277458cf0785c02b0a",
+    "supabase/migrations/202612100001_default_business_hours.sql": "e5a82b918b7337797319be006abbf797c8a594e6b58ec6654d1a59da63bda04a",
     "vite.config.ios.js": "f51d57cba58adebe5231f605ee9d5f2f70c400fa2eff3e943244b98cd511ab70"
   }
 }

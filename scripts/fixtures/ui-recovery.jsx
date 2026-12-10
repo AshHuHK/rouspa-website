@@ -83,6 +83,8 @@ window.fetch=async(input,init={})=>{
    const row=fixture.reminders.find(item=>item.role_code===args.p_role);
    row.reminder_text=args.p_text.trim();row.version++;return response(null);
   }
+  if(name==='spa_business_hours_save'){fixture.businessHours=args.p_hours;return response(null);}
+  if(name==='spa_business_day_override_save'){fixture.businessOverride=args;return response(null);}
   if(name==='spa_schedule_admin')return response({target_month:'2026-12-01',edit_open:false,staff:[],requests:[]});
   if(name==='spa_public_reviews')return response([]);
   if(name==='spa_attendance_queue')return response({settings:{address:'測試門店'},rows:batchAttendance,events:[],breaks:[{id:'rest-1',attendance_id:'batch-1',starts_at:'2026-11-10T12:00:00+08:00',ends_at:'2026-11-10T12:30:00+08:00'},{id:'rest-2',attendance_id:'batch-1',starts_at:'2026-11-10T15:00:00+08:00',ends_at:'2026-11-10T15:30:00+08:00'}],requests:[],period:{from:'2026-11-01',to:'2026-11-15'},periods:[{from:'2026-11-01',to:'2026-11-15',pending_count:2,request_count:0}]});
@@ -149,7 +151,7 @@ window.fetch=async(input,init={})=>{
   return failure();
 };
 const [{default:PosWorkspace},{default:PayrollSettlementList},{AttendanceManager}]=await Promise.all([import('../../src/PosWorkspace.jsx'),import('../../src/PayrollSettlementList.jsx'),import('../../src/Attendance.jsx')]);
-const {TeamOS}=await import('../../src/BusinessOS.jsx');
+const {TeamOS,SettingsOS}=await import('../../src/BusinessOS.jsx');
 const [{default:StaffProfileEditor},{default:PayrollNoticeEditor}]=await Promise.all([import('../../src/StaffProfileEditor.jsx'),import('../../src/PayrollNoticeEditor.jsx')]);
 const [{default:Booking},{default:Home},{default:Shop},{EmployeeSchedulePlanner},{default:Admin},{ApplicationBoundary},{supabase}]=await Promise.all([import('../../src/PublicBookingExperience.jsx'),import('../../src/App.jsx'),import('../../src/Shop.jsx'),import('../../src/StaffPortal.jsx'),import('../../src/Admin.jsx'),import('../../src/ApplicationBoundary.jsx'),import('../../src/lib/spa.js')]);
 let authListener;
@@ -168,6 +170,7 @@ function Fixture(){
   fixture.refreshBooking=()=>setData(current=>({...current}));
   fixture.reloadPlan=()=>setVersion(value=>value+1);
   const mode=new URLSearchParams(location.search).get('mode');
+  if(mode==='hours')return <div className="ops"><main><SettingsOS data={{business:{name:'測試門店'},website:{},booking:{booking_days:60},inventory:{},business_hours:[],business_overrides:[]}} onReload={async()=>{}}/></main></div>;
   if(mode==='roster')return <RosterFixture/>;
   if(mode==='hr'){
     const codes=['ft_probation','ft_junior','ft_senior_junior','ft_mid','ft_senior_mid','ft_advanced'];

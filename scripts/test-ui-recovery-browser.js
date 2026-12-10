@@ -594,4 +594,24 @@ await page.getByRole('button',{name:'送出更動申請',exact:true}).click();
 await expect.poll(()=>page.evaluate(()=>window.uiFixture.staffRequest?.p_start)).toBe(797);checks++;
 expect(await page.evaluate(()=>window.uiFixture.staffRequest.p_end)).toBe(1142);checks++;
 expect(await page.evaluate(()=>window.uiFixture.staffSubmits||0)).toBe(0);checks++;
+for(const width of [320,1440]){
+ await page.setViewportSize({width,height:1000});await page.goto(fixtureUrl+'?mode=hours',{waitUntil:'domcontentloaded'});
+ await page.getByRole('button',{name:'每週營業時間',exact:true}).click();
+ const weekly=page.getByRole('dialog',{name:'每週營業時間'});
+ for(const day of ['日','一','二','三','四','五','六']){
+  await expect(weekly.getByLabel('週'+day+'開始')).toHaveValue('600');checks++;
+  await expect(weekly.getByLabel('週'+day+'結束')).toHaveValue('1320');checks++;
+ }
+ await weekly.getByRole('button',{name:'儲存每週營業時間',exact:true}).click();
+ await expect(weekly).toHaveCount(0);checks++;
+ expect(await page.evaluate(()=>window.uiFixture.businessHours.map(row=>[row.weekday,row.is_open,row.opening_minute,row.closing_minute]))).toEqual([0,1,2,3,4,5,6].map(day=>[day,true,600,1320]));checks++;
+ await page.getByRole('button',{name:'新增特殊日期',exact:true}).click();
+ const special=page.getByRole('dialog',{name:'特殊日期營業設定'});
+ await expect(special.getByLabel('開始',{exact:true})).toHaveValue('600');checks++;
+ await expect(special.getByLabel('結束（可至翌日）',{exact:true})).toHaveValue('1320');checks++;
+ await special.getByRole('button',{name:'套用至官網與預約',exact:true}).click();
+ await expect(special).toHaveCount(0);checks++;
+ expect(await page.evaluate(()=>[window.uiFixture.businessOverride.p_open,window.uiFixture.businessOverride.p_close])).toEqual([600,1320]);checks++;
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);checks++;
+}
 return {checks,productionRequests:0};

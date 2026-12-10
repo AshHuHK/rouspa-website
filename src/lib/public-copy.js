@@ -1,4 +1,5 @@
 // Public store details shared by the homepage, contact page and product page.
+export const DEFAULT_BUSINESS_HOURS = { opening_minute: 600, closing_minute: 1320 };
 export const STORE = {
   ADDRESS_ZH: '嘉義市西區蘭井街421號',
   ADDRESS_EN: 'No. 421, Lanjing St., West Dist., Chiayi City',
