@@ -353,3 +353,26 @@
 .ops .pos-designated-check input[type=checkbox]{width:30px;height:30px;min-width:30px;accent-color:#8c5734;cursor:pointer}
 .ops .pos-member-result{padding:12px;border:1px solid #af8a66;border-radius:10px;background:#f3e7d7;color:#4d3527}
 @media(max-width:600px){.ops .payroll-person-toggle{gap:8px;padding:16px;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) 24px}.ops .payroll-person-toggle>span:nth-child(3){grid-column:1 / 3;grid-row:2}.ops .payroll-person-toggle>span:last-child{grid-column:3;grid-row:1 / 3}.ops .payroll-person-body{padding:12px}.ops .payroll-person-totals{gap:12px}}
+
+.ops .shift-comparison{display:grid;gap:6px;background:#fff7ea;color:#513321;padding:12px 14px;border-left:3px solid #a66a39;border-radius:8px;margin:8px 0}
+.ops .shift-comparison strong{color:#743c18}
+.ops .package-ledger{margin-top:16px;font-variant-numeric:tabular-nums}
+.ops .package-card{background:#fffbf5;color:#452e21;border:1px solid #c8a787;border-radius:16px;overflow:hidden;margin:16px 0;padding:16px}
+.ops .package-card header,.ops .package-actions{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.ops .package-card h3,.ops .package-actions h3{margin:0}
+.ops .package-card header>strong{border-radius:99px;padding:6px 12px;background:#70442c;color:#fff9ee}
+.ops .package-purchase{display:flex;flex-wrap:wrap;gap:4px 12px;padding:12px 14px;border-radius:10px;background:#f3e5d1;margin-top:12px}
+.ops .package-purchase strong{width:100%}
+.ops .package-card ol{padding:0;margin:0;list-style:none}
+.ops .package-card li{display:grid;grid-template-columns:auto 1fr auto;gap:5px 12px;align-items:center;padding:13px 0;border-bottom:1px solid #dfcab2}
+.ops .package-card li small{grid-column:1/-1;color:#765139}
+.ops .package-card li button{grid-column:1/-1;justify-self:end;min-height:36px;padding:5px 12px;font-size:14px}
+.ops .package-card form{margin:16px 0 0}
+.ops .package-card .form-grid{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:12px}
+.ops .package-card label,.ops .package-card input{min-width:0;max-width:100%;box-sizing:border-box}
+@media(max-width:520px){
+ .ops .package-card{padding:12px}
+ .ops .package-card li{grid-template-columns:1fr auto}
+ .ops .package-card time{grid-column:1/-1;font-size:14px;color:#75563d}
+ .ops .package-card .form-grid{grid-template-columns:minmax(0,1fr)}
+}

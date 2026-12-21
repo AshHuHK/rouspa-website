@@ -64,9 +64,21 @@ window.fetch=async(input,init={})=>{
   if(name==='spa_operations_convenience')return response({is_owner:role==='owner',todos:[]});
   if(name==='spa_admin_bookings')return response([]);
   if(name==='spa_customers_list')return response(customers);
+  if(name==='spa_package_sellers')return response({required:true,staff:[staff]});
+  if(name==='spa_package_ledger'||name==='spa_package_record'){
+   const pkg=fixture.pkg??={id:'p1',name:'測試三堂套票',service_name:'頭療',bought:'2026-01-01',expires:'2099-01-01',sessions:3,remaining:3,method:'card',paid_cents:600000,entries:[]};
+   if(name==='spa_package_record'){
+    const prior=pkg.entries.find(e=>e.id===args.p_reverse);
+    if(prior)prior.reversed=true;
+    const delta=prior?args.p_count:-args.p_count;
+    pkg.entries.push({id:'entry-'+pkg.entries.length,manual:true,date:args.p_date,delta});
+    pkg.remaining+=delta;
+   }
+   return response([pkg]);
+  }
   if(name==='spa_staff_profile_save_v2'){fixture.hrPayload=args.p_payload;return response('saved-staff');}
   if(name==='spa_team_os')return response({schedule_reminders:fixture.reminders,staff:[{...staff,phone:'0912000800',email:null,title:'試用技師',
-   employment_type_name:'正職',hire_date:null,is_bookable:true,website_visible:true}],accounts:[],shifts:[],daily_shifts:[],time_off:[]});
+   employment_type_name:'正職',hire_date:null,is_bookable:true,website_visible:true}],accounts:[],shifts:[],daily_shifts:[{staff_id:staff.id,business_date:'2027-01-29',is_working:!fixture.approved,start_minute:600,end_minute:840}],time_off:[]});
   if(name==='spa_daily_shift_bulk_save'){
    fixture.rosterRequests.push(args);
    if(fixture.rosterFail)return new Response(JSON.stringify({message:'EXISTING_BOOKINGS'}),{status:400});
@@ -85,7 +97,8 @@ window.fetch=async(input,init={})=>{
   }
   if(name==='spa_business_hours_save'){fixture.businessHours=args.p_hours;return response(null);}
   if(name==='spa_business_day_override_save'){fixture.businessOverride=args;return response(null);}
-  if(name==='spa_schedule_admin')return response({target_month:'2026-12-01',edit_open:false,staff:[],requests:[]});
+  if(name==='spa_schedule_admin')return response({target_month:'2027-01-01',edit_open:false,staff:[],requests:[{id:'schedule-change',staff_id:staff.id,staff_name:staff.name,business_date:'2027-01-29',desired_working:false,desired_start_minute:600,desired_end_minute:840,status:fixture.approved?'approved':'pending',reason:'整日休假'}]});
+  if(name==='spa_schedule_approve_checked'){fixture.approved=args;return response({is_working:false,start_minute:600,end_minute:840});}
   if(name==='spa_public_reviews')return response([]);
   if(name==='spa_attendance_queue')return response({settings:{address:'測試門店'},rows:batchAttendance,events:[],breaks:[{id:'rest-1',attendance_id:'batch-1',starts_at:'2026-11-10T12:00:00+08:00',ends_at:'2026-11-10T12:30:00+08:00'},{id:'rest-2',attendance_id:'batch-1',starts_at:'2026-11-10T15:00:00+08:00',ends_at:'2026-11-10T15:30:00+08:00'}],requests:[],period:{from:'2026-11-01',to:'2026-11-15'},periods:[{from:'2026-11-01',to:'2026-11-15',pending_count:2,request_count:0}]});
   if(name==='spa_attendance_batch_review'){

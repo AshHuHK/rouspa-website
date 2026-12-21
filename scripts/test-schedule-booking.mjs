@@ -92,4 +92,20 @@ const blockedRequest=await call(employee,'spa_staff_schedule_request',['2026-11-
 await reject(()=>call(owner,'spa_staff_schedule_request_review',[blockedRequest,true,'approve']),/EXISTING_BOOKINGS/);
 await clock('2026-12-01T10:00:00+08:00');
 check((await call(employee,'spa_staff_schedule_plan',[])).target_month==='2027-01-01','target month rolls automatically at month and year boundaries');
+await clock('2026-12-21T18:00:00+08:00');
+for(const day of ['2027-01-01','2027-01-29']){
+ await call(owner,'spa_daily_shift_bulk_save',[staff[0].id,[day],true,600,840,'']);
+ const id=await call(employee,'spa_staff_schedule_request',[day,false,600,840,'整天休班']);
+ const args=[id,'',true,600,840];
+ await reject(()=>call(employee,'spa_schedule_approve_checked',args),/FORBIDDEN/);
+ await reject(()=>call(owner,'spa_schedule_approve_checked',[id,'',true,600,900]),/SCHEDULE_STALE/);
+ const applied=await call(owner,'spa_schedule_approve_checked',args);
+ check(applied.is_working===false,'approval returns effective day off '+day);
+ const personal=await call(employee,'spa_staff_schedule_plan');
+ check(personal.days.find(r=>r.business_date===day).is_working===false,'staff plan reflects approved leave');
+ const monthly=await call(owner,'spa_monthly_operations',['2027-01-01']);
+ check(monthly.days.find(r=>r.date===day).rests.some(r=>r.staff_id===staff[0].id),'owner sees approved leave');
+ const publicDay=(await call(null,'spa_booking_calendar',[service,'2027-01-01',staff[0].id])).days.find(r=>r.date===day);
+ check(!publicDay.available_slots&&publicDay.status!=='open','no bookable slots on approved leave');
+}
 console.log(`Schedule and booking checks passed: ${checks}`);await db.close();

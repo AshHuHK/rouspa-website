@@ -1,3 +1,4 @@
+import PackageLedger from './PackageLedger.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { supabase, rpc, payrollRead, money, cents, taipeiDate, dateTime, errorText, statusNames, exportCSV } from './lib/spa.js';
 import { sevenDayRange, rangeDays, validRange, shiftRange, dateAfter } from './lib/date-range.js';
@@ -96,6 +97,8 @@ export default function Admin() {
   return()=>{clearInterval(timer);document.removeEventListener('visibilitychange',refresh);window.removeEventListener('online',refresh);};
  },[role,tab,timedRefresh,lastUpdated]);
  const now=useBookingClock(),currentDay=taipeiDate(new Date(now)),previousDay=useRef(currentDay);
+ // An approval changes both the personal roster and the shared monthly calendar.
+ useLiveRefresh(()=>load({background:true}),{enabled:staffPage&&!!role,scopes:['schedule'],paused:busy||!!modal});
  const liveUpdate=useLiveRefresh(()=>{
   const current=refreshRef.current;
   return current.timedRefresh?current.verifyAccess():current.load({background:true});
@@ -194,7 +197,7 @@ export default function Admin() {
  {modal.kind==='customer'&&<CustomerForm row={modal.row} manager={manager} saved={saved}/>}
  {modal.kind==='customer-delete'&&<CustomerDelete row={modal.row} saved={saved}/>}
  {modal.kind==='customer-restore'&&<MutationForm action={()=>rpc('spa_customer_restore',{p_customer:modal.row.id})} onSaved={saved} submit="恢復顧客檔案"><p>{modal.row.name} · {modal.row.phone}</p><p className="muted">恢復後會重新出現在目前顧客與會員清單。</p></MutationForm>}
- {modal.kind==='detail'&&<CustomerDetail row={modal.row} catalog={catalog} manager={manager} saved={saved}/>}
+ {modal.kind==='detail'&&<CustomerDetail row={modal.row} catalog={catalog} refresh={()=>load({background:true})}/>}
  {modal.kind==='staff-account'&&<StaffAccountForm row={modal.row} account={modal.account} saved={saved}/>}
  {modal.kind==='staff-archive'&&<StaffArchiveForm row={modal.row} saved={saved}/>}
  {modal.kind==='employee-customer'&&<EmployeeCustomer row={modal.row}/>}
@@ -204,7 +207,7 @@ export default function Admin() {
  {modal.kind==='off-delete'&&<MutationForm action={()=>rpc('spa_time_off_delete',{p_id:modal.row.id})} onSaved={saved}><p>刪除休假：{modal.row.reason}</p></MutationForm>}
  {modal.kind==='review'&&<Moderate row={modal.row} kind="review" saved={saved}/>}
  {modal.kind==='feedback'&&<Moderate row={modal.row} kind="feedback" saved={saved}/>}
- {modal.kind==='expense'&&<MoneyAction kind="expense" saved={saved}/>}
+ {modal.kind==='expense'&&<ExpenseForm saved={saved}/>}
  {modal.kind==='settings'&&<SettingsForm row={catalog.settings} saved={saved}/>}
  {modal.kind==='service'&&<ServiceForm row={modal.row} saved={saved}/>}
   </Modal>}
@@ -317,7 +320,7 @@ function Customers({rows,owner,open}){
   {submitted&&(selected.length?<div className="table-wrap"><table><thead><tr><th>顧客</th><th>手機</th><th>類型</th><th>等級</th><th>儲值餘額</th><th>已完成療程</th><th>操作</th></tr></thead><tbody>{selected.map(row=><tr key={row.id} className={row.archived_at?'booking-inactive':''}>
    <td>{row.name}{row.archived_at&&<small className="table-sub">已封存</small>}</td><td>{row.phone}</td><td><span className="badge">{row.customer_type==='member'?'會員':'消費客人'}</span></td><td>{row.customer_type==='member'?row.tier:'—'}</td><td>{money(row.balance_cents)}</td><td>{row.visits}</td>
    <td><div className="row">
-    <button onClick={()=>open({kind:owner?'detail':'employee-customer',title:`${row.name} · 顧客帳戶`,row})}>{owner?'帳戶／儲值／套票':'查看顧客'}</button>
+    <button onClick={()=>open({kind:owner?'detail':'employee-customer',title:`${row.name} · 顧客帳戶`,row})}>{owner?'帳戶／套票':'查看顧客'}</button>
     {owner&&!row.archived_at&&<><button onClick={()=>open({kind:'customer',title:'修改顧客資料',row})}>編輯</button><button className="danger" onClick={()=>open({kind:'customer-delete',title:'刪除／封存顧客',row})}>刪除</button></>}
     {owner&&row.archived_at&&<button onClick={()=>open({kind:'customer-restore',title:'恢復顧客檔案',row})}>恢復</button>}
    </div></td></tr>)}</tbody></table></div>:<Empty>找不到符合姓名或手機的顧客。</Empty>)}
@@ -328,20 +331,43 @@ function CustomerForm({row,manager,saved}){
  return <MutationForm action={()=>rpc('spa_customer_save_v2',{p_id:row?.id||null,p_name:form.name,p_phone:form.phone,p_email:form.email,p_tier:form.tier,p_notes:form.notes,p_customer_type:form.customer_type||'guest',p_user:manager?(form.auth_user_id||null):null})} onSaved={saved}><div className="form-grid"><Field label="姓名"><input required maxLength={80} value={form.name||''} onChange={e=>set('name',e.target.value)}/></Field><Field label="手機"><input required type="tel" maxLength={80} value={form.phone||''} onChange={e=>set('phone',e.target.value)}/></Field><Field label="顧客類型"><select value={form.customer_type||'guest'} onChange={e=>set('customer_type',e.target.value)}><option value="guest">消費客人</option><option value="member">會員</option></select></Field><Field label="會員等級"><input disabled={(form.customer_type||'guest')!=='member'} maxLength={80} value={form.tier||''} onChange={e=>set('tier',e.target.value)}/></Field><Field label="電子郵件"><input type="email" maxLength={254} value={form.email||''} onChange={e=>set('email',e.target.value)}/></Field>{manager&&<Field wide label="會員登入 User UUID（Supabase Authentication）"><input value={form.auth_user_id||''} onChange={e=>set('auth_user_id',e.target.value)}/></Field>}<Field wide label="內部服務偏好與備註"><textarea maxLength={4000} value={form.notes||''} onChange={e=>set('notes',e.target.value)}/></Field></div><p className="muted">首次預約、儲值或購買套票後會自動轉為會員。會員可用檔案中的完整姓名與手機登入會員中心，不需要綁定電子郵件。</p></MutationForm>;
 }
 function CustomerDelete({row,saved}){const [confirmation,setConfirmation]=useState('');return <MutationForm action={()=>rpc('spa_customer_delete',{p_customer:row.id,p_confirmation:confirmation})} onSaved={saved} submit="確認刪除／封存"><p>{row.name} · {row.phone}</p><p className="alert">沒有任何交易歷史的檔案會直接刪除；有預約、訂單、儲值或套票歷史的檔案會安全封存，帳務記錄不會消失。</p><Field label="輸入 DELETE 確認"><input required autoComplete="off" value={confirmation} onChange={e=>setConfirmation(e.target.value)} placeholder="DELETE"/></Field></MutationForm>}
-function CustomerDetail({row,catalog,manager,saved}){
- const [detail,setDetail]=useState(null),[error,setError]=useState(''),[mode,setMode]=useState('topup');
- useEffect(()=>{rpc('spa_customer_detail',{p_customer:row.id}).then(setDetail).catch(e=>setError(errorText(e)));},[]);
- return <><p>{row.phone} · {row.tier} · 可用 {money(row.balance_cents)}</p><nav>{[['topup','加值'],['package','購買套票'],...(manager?[['adjust','調整餘額']]:[]),['history','完整記錄']].map(([id,label])=><button key={id} className={mode===id?'active':''} onClick={()=>setMode(id)}>{label}</button>)}</nav>{error&&<p role="alert" className="alert">{error}</p>}{mode==='package'?<PackageSale key={mode} customer={row.id} catalog={catalog} saved={saved}/>:mode!=='history'?<MoneyAction key={mode} kind={mode} customer={row.id} saved={saved}/>:detail?<><h3>療程套票</h3>{detail.packages.map(p=><p key={p.id}>{p.name} · {p.service_name} · 剩 {p.remaining}/{p.sessions} 次 · 到期 {dateTime(p.expires_at)}</p>)}<h3>儲值流水</h3>{detail.wallet.map(w=><p key={w.id}>{dateTime(w.created_at)} · {money(w.amount_cents)} · {w.note}</p>)}<h3>歷史預約</h3>{detail.appointments.map(a=><p key={a.id}>{dateTime(a.starts_at)} · {a.service_name} · {statusNames[a.status]}</p>)}</>:<Empty>載入中…</Empty>}</>;
+function CustomerDetail({row,catalog,refresh}){
+ const [mode,setMode]=useState('ledger'),[notice,setNotice]=useState('');
+ const options=[['ledger','套票紀錄'],...(!row.archived_at?[['package','購買套票']]:[]),['history','歷史預約']];
+ return <>
+  <p>{row.phone} · {row.tier||'消費客人'}</p>
+  <nav>{options.map(([id,label])=><button key={id} type="button" className={mode===id?'active':''} onClick={()=>{setMode(id);setNotice('');}}>{label}</button>)}</nav>
+  {notice&&<p className="success" role="status">{notice}</p>}
+  {mode==='ledger'&&<PackageLedger customer={row.id} archived={!!row.archived_at}/>}
+  {mode==='package'&&<PackageSale customer={row.id} catalog={catalog} saved={()=>{setMode('ledger');setNotice('套票已購買，已記錄本次收款。');return refresh();}}/>}
+  {mode==='history'&&<CustomerHistory customer={row.id}/>}
+ </>;
 }
-function MoneyAction({kind,customer,saved}){
+function CustomerHistory({customer}){
+ const [detail,setDetail]=useState(null),[error,setError]=useState('');
+ useEffect(()=>{let live=true;rpc('spa_customer_detail',{p_customer:customer}).then(next=>{if(live)setDetail(next);}).catch(e=>{if(live)setError(errorText(e));});return()=>{live=false;};},[customer]);
+ if(error)return <p role="alert" className="alert">{error}</p>;
+ if(!detail)return <Empty>載入中…</Empty>;
+ return <>
+  <h3>歷史預約</h3>
+  {detail.appointments.length===0&&<Empty/>}
+  {detail.appointments.map(a=><p key={a.id}>{dateTime(a.starts_at)} · {a.service_name} · {statusNames[a.status]}</p>)}
+  {detail.wallet.length>0&&<details><summary>既有儲值紀錄</summary>{detail.wallet.map(w=><p key={w.id}>{dateTime(w.created_at)} · {money(w.amount_cents)} · {w.note}</p>)}</details>}
+ </>;
+}
+function ExpenseForm({saved}){
  const [amount,setAmount]=useState(''),[method,setMethod]=useState('cash'),[note,setNote]=useState('');
- return <MutationForm action={id=>rpc(kind==='expense'?'spa_expense':kind==='adjust'?'spa_wallet_adjust':'spa_topup',{p_request:id,...(customer?{p_customer:customer}:{}),p_cents:cents(amount),...(kind==='adjust'?{}:{p_method:method}),p_note:note})} onSaved={saved}><div className="form-grid"><Field label={kind==='adjust'?'調整金額 NT$（可填負數）':'金額 NT$'}><input type="number" step="0.01" min={kind==='adjust'?undefined:'0.01'} required value={amount} onChange={e=>setAmount(e.target.value)}/></Field>{kind!=='adjust'&&<Field label="付款方式"><Method value={method} onChange={setMethod}/></Field>}<Field wide label={kind==='expense'?'支出項目／憑證編號':'記錄原因／收款憑證'}><input required maxLength={1000} value={note} onChange={e=>setNote(e.target.value)}/></Field></div>{kind==='adjust'&&<p className="muted">調整會記錄操作人與原因，不計為現金收款。</p>}</MutationForm>;
+ return <MutationForm action={id=>rpc('spa_expense',{p_request:id,p_cents:cents(amount),p_method:method,p_note:note})} onSaved={saved}>
+  <div className="form-grid"><Field label="金額 NT$"><input type="number" step="0.01" min="0.01" required value={amount} onChange={e=>setAmount(e.target.value)}/></Field>
+  <Field label="付款方式"><Method value={method} onChange={setMethod}/></Field>
+  <Field wide label="支出項目／憑證編號"><input required maxLength={1000} value={note} onChange={e=>setNote(e.target.value)}/></Field></div>
+ </MutationForm>;
 }
 function PackageSale({customer,catalog,saved}){
  const [name,setName]=useState(''),[service,setService]=useState(catalog.services[0]?.id||''),[sessions,setSessions]=useState(5),[amount,setAmount]=useState(''),[expires,setExpires]=useState(''),[method,setMethod]=useState('cash');
  const [sellers,setSellers]=useState(null),[seller,setSeller]=useState(''),[sellerError,setSellerError]=useState('');
  useEffect(()=>{let live=true;rpc('spa_package_sellers').then(value=>{if(live)setSellers(value);}).catch(error=>{if(live)setSellerError(errorText(error));});return()=>{live=false;};},[]);
- return <MutationForm disabled={!sellers} action={id=>rpc('spa_package_sell_v2',{p_request:id,p_customer:customer,p_service:service,p_name:name,p_sessions:Number(sessions),p_cents:cents(amount),p_expires:`${expires}T23:59:59+08:00`,p_method:method,p_seller:seller||null})} onSaved={saved}>
+ return <MutationForm submit="確認購買套票" disabled={!sellers||!service} action={id=>rpc('spa_package_sell_v2',{p_request:id,p_customer:customer,p_service:service,p_name:name,p_sessions:Number(sessions),p_cents:cents(amount),p_expires:`${expires}T23:59:59+08:00`,p_method:method,p_seller:seller||null})} onSaved={saved}>
   {sellerError&&<p className="alert" role="alert">{sellerError}</p>}<div className="form-grid"><Field label="銷售人員"><select required={sellers?.required} value={seller} onChange={event=>setSeller(event.target.value)}><option value="">{sellers?'選擇實際銷售人員':'載入人員…'}</option>{sellers?.staff.map(person=><option key={person.id} value={person.id}>{person.name}</option>)}</select></Field><Field label="套票名稱"><input required value={name} onChange={e=>setName(e.target.value)}/></Field><Field label="適用療程"><select value={service} onChange={e=>setService(e.target.value)}>{catalog.services.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></Field><Field label="療程總堂數（含贈送）"><input required type="number" min="1" max="200" value={sessions} onChange={e=>setSessions(e.target.value)}/></Field><Field label="實收金額 NT$"><input required type="number" min="0.01" step="0.01" value={amount} onChange={e=>setAmount(e.target.value)}/></Field><Field label="有效期限（台灣日期）"><input required type="date" min={taipeiDate()} value={expires} onChange={e=>setExpires(e.target.value)}/></Field><Field label="收款方式"><Method value={method} onChange={setMethod}/></Field></div></MutationForm>;
 }
 function Team({data,catalog,manager,open}){

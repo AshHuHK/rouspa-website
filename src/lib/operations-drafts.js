@@ -54,3 +54,18 @@ export function applyStaffSchedule(draft, dates, editor) {
   return { ...draft, ...Object.fromEntries(dates.map(date => [date, { ...draft[date],
     is_working: editor.is_working, start_minute: start, end_minute: end }])) };
 }
+
+export function requestedShift(row) {
+  return { is_working: row.desired_working, start_minute: row.desired_start_minute, end_minute: row.desired_end_minute };
+}
+
+export function shiftLabel(day) {
+  if (!day) return '未讀取';
+  if (!day.is_working) return '整天休班';
+  const clock = n => ['','翌日 ','後日 '][Math.floor(n/1440)] + String(Math.floor(n/60)%24).padStart(2,'0') + ':' + String(n%60).padStart(2,'0');
+  return '上班 ' + clock(day.start_minute) + '–' + clock(day.end_minute);
+}
+
+export function sameShift(a,b) {
+  return !!a && !!b && a.is_working === b.is_working && (!a.is_working || !scheduleDayChanged(a,b));
+}

@@ -9,7 +9,7 @@ import { exportPayrollXlsx } from './lib/payroll-xlsx.js';
 import { payrollRuleDisplayName, payrollRuleStatus, showSettlementVersion } from './lib/payroll-rule-display.js';
 import { OperationsConvenience } from './OperationsConvenience.jsx';
 import { useLiveRefresh } from './lib/useLiveRefresh.js';
-import { weeklyRosterFields, reconcileWeeklyRoster } from './lib/operations-drafts.js';
+import { shiftLabel, requestedShift, sameShift, weeklyRosterFields, reconcileWeeklyRoster } from './lib/operations-drafts.js';
 import PayrollSources from './PayrollSources.jsx';
 import StaffProfileForm from './StaffProfileEditor.jsx';
 import ProductCategories from './ProductCategories.jsx';
@@ -109,19 +109,47 @@ export function MonthlyOperationsCalendar({today,refreshToken,onNavigate}){
  </section>;
 }
 
-function ScheduleReviewPanel({canManage,refreshToken,onReload,navigationContext}){
+function ScheduleReviewPanel({team,canManage,refreshToken,onReload,navigationContext}){
  const [data,setData]=useState(null),[busy,setBusy]=useState(''),[error,setError]=useState(''),[note,setNote]=useState({}),[contextEnabled,setContextEnabled]=useState(true);
  useEffect(()=>setContextEnabled(true),[navigationContext]);
  const sequence=useRef(0),working=useRef(false);
  const load=async()=>{const request=++sequence.current;try{const next=await rpc('spa_schedule_admin');if(request===sequence.current){setData(next);setError('');}}catch(e){if(request===sequence.current)setError(errorText(e));}};
  useEffect(()=>{load();return()=>{sequence.current++;};},[refreshToken]);
  useLiveRefresh(load,{audience:'operations',scopes:['schedule','team'],paused:!!busy});
- async function review(row,approve){if(working.current)return;working.current=true;sequence.current++;setBusy(row.id);setError('');try{await rpc('spa_staff_schedule_request_review',{p_id:row.id,p_approve:approve,p_note:note[row.id]||''});await Promise.all([load(),onReload()]);}catch(e){setError(errorText(e));}finally{working.current=false;setBusy('');}}
+ const [notice,setNotice]=useState('');
+ const currentShift=row=>{
+  const daily=team.daily_shifts?.find(d=>d.staff_id===row.staff_id&&d.business_date===row.business_date);
+  const weekly=team.shifts?.find(d=>d.staff_id===row.staff_id&&d.weekday===dateWeekday(row.business_date));
+  return daily||{...weekly,is_working:!!weekly};
+ };
+ async function review(row,approve){
+  if(working.current)return;
+  const current=currentShift(row),desired=requestedShift(row);
+  if(approve&&!window.confirm(row.staff_name+' · '+row.business_date+'\n目前：'+shiftLabel(current)+'\n核准後：'+shiftLabel(desired)+'\n確認套用到正式班表？'))return;
+  working.current=true;sequence.current++;setBusy(row.id);setError('');setNotice('');
+  try{
+   const args={p_id:row.id,p_note:note[row.id]||''};
+   if(approve){
+    const applied=await rpc('spa_schedule_approve_checked',{...args,p_expected_working:current.is_working,p_expected_start:current.start_minute??null,p_expected_end:current.end_minute??null});
+    setNotice(row.staff_name+' · '+row.business_date+' 已套用：'+shiftLabel(applied));
+   }else await rpc('spa_staff_schedule_request_review',{...args,p_approve:false});
+   await Promise.all([load(),onReload()]);
+  }catch(e){
+   if(e.message?.includes('SCHEDULE_STALE'))await onReload();
+   setError(errorText(e));
+  }finally{working.current=false;setBusy('');}
+ }
  if(!data)return <section className="card schedule-admin-review"><h2>員工下月班表</h2><p className="muted">正在讀取提交狀態…</p>{error&&<p className="alert">{error}</p>}</section>;
  const pending=(data.requests||[]).filter(row=>row.status==='pending'&&(!contextEnabled||navigationContext?.section!=='schedule-review'||((!navigationContext.from||row.business_date>=navigationContext.from)&&(!navigationContext.to||row.business_date<=navigationContext.to)&&(!navigationContext.requested_since||new Date(row.requested_at)>new Date(navigationContext.requested_since)))));
  return <section className="card schedule-admin-review"><div className="os-page-title"><div><p className="eyebrow">STAFF SUBMISSION</p><h2>{data.target_month.slice(0,7).replace('-',' 年 ')} 月員工班表</h2><p className="muted">員工按完成後直接寫入同一份正式班表。管理者仍可隨時用下方智能排班直接修改。</p></div><span className="badge">{data.edit_open?'員工填班開放中':'員工填班已鎖定'}</span></div>
  <div className="schedule-submission-grid">{data.staff.map(row=><article key={row.id} className={row.submission?'submitted':'missing'}><strong>{row.name}</strong><small>{row.title}</small><span>{row.submission?`已交第 ${row.submission.version} 版`:'尚未提交 · 將沿用每週班表'}</span>{row.submission&&<time>{dateTime(row.submission.submitted_at)}</time>}</article>)}</div>
- {contextEnabled&&navigationContext?.section==='schedule-review'&&<p className="muted">已帶入首頁查詢範圍 <button onClick={()=>setContextEnabled(false)}>查看全部申請</button></p>}<h3>待確認更動申請 <span className="badge">{pending.length}</span></h3>{!pending.length&&<Empty>目前沒有待確認的班表更動。</Empty>}{pending.map(row=><article className="schedule-change-request" key={row.id}><div><strong>{row.staff_name} · {row.business_date}</strong><span>{row.desired_working?`${minuteLabel(row.desired_start_minute)}–${minuteLabel(row.desired_end_minute)}`:'改為休班'}</span><p>{row.reason}</p></div>{canManage&&<div><input aria-label="審批備註" maxLength="1000" placeholder="審批備註（選填）" value={note[row.id]||''} onChange={e=>setNote(value=>({...value,[row.id]:e.target.value}))}/><div className="actions"><button className="primary" disabled={!!busy} onClick={()=>review(row,true)}>核准並套用</button><button className="danger" disabled={!!busy} onClick={()=>review(row,false)}>不核准</button></div></div>}</article>)}{error&&<p className="alert">{error}</p>}
+ {contextEnabled&&navigationContext?.section==='schedule-review'&&<p className="muted">已帶入首頁查詢範圍 <button onClick={()=>setContextEnabled(false)}>查看全部申請</button></p>}<h3>待確認更動申請 <span className="badge">{pending.length}</span></h3>{!pending.length&&<Empty>目前沒有待確認的班表更動。</Empty>}{pending.map(row=><article className="schedule-change-request" key={row.id}><div><strong>{row.staff_name} · {row.business_date}</strong><div className="shift-comparison"><span>目前 · {shiftLabel(currentShift(row))}</span><strong>申請改為 · {shiftLabel(requestedShift(row))}</strong>{sameShift(currentShift(row),requestedShift(row))&&<small>與目前班表相同</small>}</div><p>{row.reason}</p></div>{canManage&&<div><input aria-label="審批備註" maxLength="1000" placeholder="審批備註（選填）" value={note[row.id]||''} onChange={e=>setNote(value=>({...value,[row.id]:e.target.value}))}/><div className="actions"><button className="primary" disabled={!!busy} onClick={()=>review(row,true)}>{row.desired_working?'核准上班時段':'核准整天休班'}</button><button className="danger" disabled={!!busy} onClick={()=>review(row,false)}>不核准</button></div></div>}</article>)}{error&&<p className="alert">{error}</p>}
+ {notice&&<p role="status" className="success">{notice}</p>}
+ {canManage&&<details className="schedule-request-history"><summary>已審核的更動申請</summary>
+ {(data.requests||[]).filter(r=>r.status!=='pending').map(r=><p key={r.id}>
+  <strong>{r.staff_name} · {r.business_date}</strong> · {r.status==='approved'?'已核准':'未核准'} · 申請{shiftLabel(requestedShift(r))}
+  {r.business_date>=taipeiDate()&&<strong> · 現行：{shiftLabel(currentShift(r))}</strong>}
+ </p>)}</details>}
  </section>;
 }
 
@@ -133,7 +161,7 @@ export function TeamOS({data,catalog,canManage,canAccounts,onReload,navigationCo
  const saved=async()=>{setModal(null);await onReload();};
  return <>
   <div className="os-page-title"><div><h2>人員與排班</h2></div><div className="actions">{canAccounts&&<button onClick={()=>setModal({kind:'schedule-reminders'})}>職務與排班提醒</button>}{canManage&&<button className="primary" onClick={()=>setModal({kind:'profile',row:null})}>新增人員</button>}</div></div>
-  <div id="schedule-review"><ScheduleReviewPanel canManage={canManage} refreshToken={data} onReload={onReload} navigationContext={navigationContext}/></div>
+  <div id="schedule-review"><ScheduleReviewPanel team={data} canManage={canManage} refreshToken={data} onReload={onReload} navigationContext={navigationContext}/></div>
   {activeStaff.length>0&&<SmartRoster data={data} staffId={rosterStaff||activeStaff[0].id} setStaffId={setRosterStaff} canManage={canManage} onReload={onReload}/>}
   <div className="toolbar"><input aria-label="搜尋人員" placeholder="搜尋姓名、手機、職稱" value={query} onChange={e=>setQuery(e.target.value)}/><select aria-label="任職狀態" value={status} onChange={e=>setStatus(e.target.value)}><option value="employment">在職與已離職</option>{Object.entries(employmentStatusNames).map(([id,label])=><option key={id} value={id}>{label}</option>)}<option value="all">全部（含停用／未任職）</option></select><label className="auto-refresh"><input type="checkbox" checked={archived} onChange={e=>setArchived(e.target.checked)}/>顯示已封存</label></div>
   {!rows.length&&<Empty/>}
