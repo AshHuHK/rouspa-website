@@ -73,6 +73,7 @@
   font: 650 20px/1.7 var(--public-font);
   letter-spacing: 1.2px;
 }
+.public-opening-banner p:lang(en) { column-gap: .3em; }
 .public-opening-banner p span { max-width: 100%; text-wrap: balance; }
 .public-opening-line {
   display: inline-flex;

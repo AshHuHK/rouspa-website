@@ -20,7 +20,7 @@ const i18n = {
     brand: "柔療髮浴",
     brandEn: "ROU SPA",
     brandSub: "東方頭療・經絡舒緩",
-    announcement: { opening: "門店將於12月24日試營運，", thanks: "敬請期待，感謝關注。", lineCta: "加入 LINE 好友，搶先體驗！" },
+    announcement: { opening: "本店正式開始試營運，", offer: "期間加入會員一律享九折。", lineCta: "加入 LINE 好友，搶先體驗！" },
     nav: { home: "首頁", services: "服務項目", booking: "立即預約", lookup: "查詢預約", shop: "特色產品", contact: "聯繫我們" },
     hero: {
       title: "以柔養生",
@@ -78,7 +78,7 @@ const i18n = {
       brand: "ROU SPA",
       brandEn: "ROU SPA",
       brandSub: "Head therapy · Meridian relaxation",
-      announcement: { opening: "Our soft opening is planned for December 24.", thanks: "Stay tuned, and thank you for your support.", lineCta: "Add us on LINE for early access!" },
+      announcement: { opening: "Our soft opening is underway!", offer: "Become a member now for 10% off.", lineCta: "Add us on LINE for early access!" },
       nav: { home: "Home", services: "Services", booking: "Book now", lookup: "Find booking", shop: "Products", contact: "Contact" },
       hero: {
         title: "Wellness through gentle care",
@@ -1094,7 +1094,7 @@ export default function RouSpa({ lang = "zh", onNavigateShop, onNavigateContact,
       </nav>
 
       <aside className="public-opening-banner" aria-label={lang === 'zh' ? '門店公告' : 'Store announcement'}>
-        <p><span>{t.announcement.opening}</span><span>{t.announcement.thanks}</span></p>
+        <p><span>{t.announcement.opening}</span><span>{t.announcement.offer}</span></p>
         <a className="public-opening-line" href={CONFIG.LINE_URL} target="_blank" rel="noopener noreferrer">{t.announcement.lineCta}<span aria-hidden="true">↗</span></a>
       </aside>
 

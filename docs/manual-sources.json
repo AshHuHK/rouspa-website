@@ -1,6 +1,6 @@
 {
-  "reviewed_at": "2026-12-21T11:01:19.566Z",
-  "manual_sha256": "e77d7f9f953c1969a8403f2a786ff1542cd1ecae62479c85b7040f5781128af7",
+  "reviewed_at": "2026-12-22T02:22:58.022Z",
+  "manual_sha256": "f79d323c4ac621e30245cf67a1711022dab010917ae1226fbc7f7affbe6b27ca",
   "sources": {
     ".github/workflows/validate.yml": "31de911ec4585c39629e1d36cac41000f4bef723bc4b1c549478f9371d8e1395",
     "api/ask-steward.js": "8bb0f767494db39843955d7eee5ead4e1c3e374bec853f48dba2c098a9ddbeaa",
@@ -21,7 +21,7 @@
     "server/steward-context.mjs": "e62a4042d4e2ddb75261018f5caf57ee424f2da7794225fc67f773169691f74b",
     "server/steward-period.mjs": "77f60bd099b89aa335101c3b27bca392d1a3502067919dfffa64ae7966dd2f87",
     "src/Admin.jsx": "71978173ebfacfd69b484f01be62e4a704380000de87fcf7c7af7c0dc91e683e",
-    "src/App.jsx": "da93fb944957b76b4011b5a4078dcc619a408dafa2e2833af50955c41e1b3fdb",
+    "src/App.jsx": "60191ee942a3a02fe03ccb47eec58d6cd4565f11325f5c90572d37b77452dfb5",
     "src/ApplicationBoundary.jsx": "4b15fdd0ae9930658c94dd9d8fa492aaaf217a08da285d1b0c4a2d56b53bfcdb",
     "src/AskSteward.jsx": "cc65c5f5e5c7d55179ee92d5077a2fad998d3d821af587fe162acc21ca1062a9",
     "src/Attendance.jsx": "bee1b3d23d469fbb8be32b7c7c8cf34696ce448473d20039928eac135a907a8e",
