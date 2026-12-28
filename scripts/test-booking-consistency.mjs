@@ -15,10 +15,10 @@ await db.exec(`create role anon;create role authenticated;create role service_ro
 const directory=new URL('../supabase/migrations/',import.meta.url);
 for(const file of (await readdir(directory)).filter(file=>file.endsWith('.sql')).sort()){
  let sql=await readFile(new URL(file,directory),'utf8');
- if(file==='202610070001_staff_schedule_booking_flow.sql')await db.exec(`create table public.consistency_test_clock(at_time timestamptz);
+ if(file==='202610050001_member_rewards_smart_roster.sql')await db.exec(`create table public.consistency_test_clock(at_time timestamptz);
   insert into public.consistency_test_clock values('2026-10-05T10:00:00+08:00');
   create function spa_private.consistency_test_now() returns timestamptz language sql stable as $$select at_time from public.consistency_test_clock$$;`);
- if(file>='202610070001_staff_schedule_booking_flow.sql')sql=sql.replaceAll('now()','spa_private.consistency_test_now()');
+ if(file>='202610050001_member_rewards_smart_roster.sql')sql=sql.replaceAll('now()','spa_private.consistency_test_now()');
  await db.exec(sql);
 }
 const owner=randomUUID(),employee=randomUUID();
@@ -41,7 +41,7 @@ for(const day of [date,rosterDate]){
  await rpc(owner,'spa_business_day_override_save',[day,true,600,1320,'測試營業時間']);
  for(const person of staff)await rpc(owner,'spa_daily_shift_save',[person,day,true,600,1320,'測試班表']);
 }
-async function book(day,start,who=null,phone='090'+String(++phoneNumber).padStart(7,'0')){const receipt=await rpc(null,'spa_create_booking',[randomUUID(),service,day,`${day}T${start}:00+08:00`,who,'整合測試客人',phone,0,'']);const booking=(await db.query('select * from spa_appointments where manage_token=$1',[receipt.manage_token])).rows[0];return {...booking,receipt};}
+async function book(day,start,who=null,phone='090'+String(++phoneNumber).padStart(7,'0'),serviceId=service){const receipt=await rpc(null,'spa_create_booking',[randomUUID(),serviceId,day,`${day}T${start}:00+08:00`,who,'整合測試客人',phone,0,'']);const booking=(await db.query('select * from spa_appointments where manage_token=$1',[receipt.manage_token])).rows[0];return {...booking,receipt};}
 let phoneNumber=1;
 let slot=(await rows(null,'spa_public_slots',[service,date,null])).find(row=>row.time_label==='10:00');
 check(slot.available_staff_count===staff.length,'public availability is based on every qualified free technician, without a bed-number cap');
@@ -94,7 +94,7 @@ await reject(()=>rpc(null,'spa_reschedule_availability',[allocations[0].id,date,
 
 const original=await book(rosterDate,'14:00',staff[0]);
 await db.query("update spa_appointments set status='in_service' where id=$1",[original.id]);
-await reject(()=>db.query('insert into spa_time_off(staff_id,starts_at,ends_at,reason) values($1,$2,$3,$4)',[staff[0],`${rosterDate}T14:45:00+08:00`,`${rosterDate}T15:30:00+08:00`,'緩衝仍被占用']),/EXISTING_BOOKINGS/);
+await reject(()=>db.query('insert into spa_time_off(staff_id,starts_at,ends_at,reason) values($1,$2,$3,$4)',[staff[0],`${rosterDate}T14:44:00+08:00`,`${rosterDate}T15:30:00+08:00`,'療程尚未結束']),/EXISTING_BOOKINGS/);
 await reject(()=>rpc(owner,'spa_daily_shift_save',[staff[0],rosterDate,false,600,1320,'休班']),/EXISTING_BOOKINGS/);
 await reject(()=>rpc(owner,'spa_business_day_override_save',[rosterDate,false,600,1320,'休店']),/EXISTING_BOOKINGS/);
 await reject(()=>db.query("insert into spa_appointments(request_id,customer_id,staff_id,room_id,service_id,business_date,starts_at,ends_at,blocked_until,status,service_name,price_cents) values($1,$2,$3,$4,$5,$6,$7,$8,$9,'in_service','測試療程',110000)",[randomUUID(),original.customer_id,staff[0],null,service,rosterDate,`${rosterDate}T14:15:00+08:00`,`${rosterDate}T15:00:00+08:00`,`${rosterDate}T15:15:00+08:00`]),/SLOT_TAKEN/);
@@ -109,16 +109,16 @@ check((await db.query('select end_minute from spa_shifts where staff_id=$1 and w
 await db.query('update spa_business_hours set closing_minute=720 where weekday=$1',[weekday]);
 await reject(()=>rpc(owner,'spa_business_day_override_delete',[rosterDate]),/EXISTING_BOOKINGS/);
 await db.query('update spa_business_hours set closing_minute=1320 where weekday=$1',[weekday]);
-await rpc(owner,'spa_time_off_save',[staff[0],`${rosterDate}T15:00:00+08:00`,`${rosterDate}T16:00:00+08:00`,'緩衝結束後可休假']);
-check((await db.query('select count(*) n from spa_time_off where staff_id=$1',[staff[0]])).rows[0].n>=1,'leave may start exactly at the cleanup boundary');
+await rpc(owner,'spa_time_off_save',[staff[0],`${rosterDate}T14:45:00+08:00`,`${rosterDate}T16:00:00+08:00`,'療程結束即可休假']);
+check((await db.query('select count(*) n from spa_time_off where staff_id=$1',[staff[0]])).rows[0].n>=1,'leave may start exactly at the service boundary');
 
 await db.query("update spa_appointments set status='confirmed' where id=$1",[original.id]);
 await db.query('update spa_services set duration_minutes=15,buffer_minutes=0 where id=$1',[service]);
 check((await rows(null,'spa_availability',[service,rosterDate,staff[0]])).find(row=>row.time_label==='21:30').available,'new shorter service can fit the late slot');
-check(!(await rows(owner,'spa_reschedule_availability',[original.id,rosterDate,staff[0]])).find(row=>row.time_label==='21:30').available,'existing longer purchase cannot fit that late slot');
-await reject(()=>rpc(owner,'spa_reschedule',[original.id,rosterDate,`${rosterDate}T21:30:00+08:00`,staff[0],'移至晚間']),/SLOT_TAKEN/);
+check((await rows(owner,'spa_reschedule_availability',[original.id,rosterDate,staff[0]])).find(row=>row.time_label==='21:30').available,'original longer purchase may start before closing');
+await reject(()=>rpc(owner,'spa_reschedule',[original.id,rosterDate,`${rosterDate}T22:00:00+08:00`,staff[0],'已停止接單']),/SLOT_TAKEN/);
 check(Date.parse((await db.query('select starts_at from spa_appointments where id=$1',[original.id])).rows[0].starts_at)===Date.parse(original.starts_at),'failed reschedule preserves original allocation');
-await rpc(owner,'spa_reschedule',[original.id,rosterDate,`${rosterDate}T17:00:00+08:00`,staff[0],'正常改期']);
+await rpc(owner,'spa_reschedule',[original.id,rosterDate,`${rosterDate}T21:30:00+08:00`,staff[0],'最後一格改期']);
 const moved=(await db.query('select * from spa_appointments where id=$1',[original.id])).rows[0];
 check(Date.parse(moved.blocked_until)-Date.parse(moved.starts_at)===Date.parse(original.blocked_until)-Date.parse(original.starts_at),'reschedule preserves purchased duration plus cleanup');
 await db.query("update spa_services set active=false,status='archived',online_booking_enabled=false where id=$1",[service]);
@@ -148,5 +148,59 @@ check(firstPlan.days.every(row=>!row.is_working&&row.end_minute>row.start_minute
 const firstDraft=firstPlan.days.map(row=>({date:row.business_date,is_working:false,start_minute:row.start_minute,end_minute:row.end_minute}));
 firstDraft[0].is_working=true;
 check(!!await rpc(employee,'spa_staff_schedule_submit',[firstPlan.target_month,firstDraft]),'new employee can submit a first month without a weekly template');
+
+// The booked start, not the finish or cleanup, must be inside both windows.
+const longService=(await db.query('select id from spa_services where active and online_booking_enabled and duration_minutes=120 limit 1')).rows[0].id;
+const day='2026-11-26', next='2026-11-27', night='2026-11-28';
+const [first,second,third,fourth]=staff;
+const at=(d,t)=>d+'T'+t+':00+08:00';
+const available=async(d,time,who)=>(await rows(null,'spa_public_slots',[longService,d,who])).find(s=>s.time_label===time)?.available===true;
+const longBook=(d,t,who)=>book(d,t,who,undefined,longService);
+await db.query('insert into spa_staff_services(staff_id,service_id,enabled) select unnest($1::uuid[]),$2,true on conflict(staff_id,service_id) do update set enabled=true',[staff,longService]);
+for(const d of [day,next,night]){
+ await rpc(owner,'spa_business_day_override_save',[d,true,600,1320,'測試接單窗口']);
+ for(const id of [first,second,third,fourth])await rpc(owner,'spa_daily_shift_save',[id,d,true,600,1320,'測試技師']);
+}
+await rpc(owner,'spa_daily_shift_save',[second,day,true,780,900,'13:00 至 15:00']);
+check(!(await available(day,'12:30',second))&&await available(day,'13:00',second)&&await available(day,'14:30',second)&&!(await available(day,'15:00',second)),'shift is inclusive at start and exclusive at end');
+check((await rpc(null,'spa_booking_calendar',[longService,day,second])).days.find(d=>d.date===day).status==='open','calendar offers a shift even when cleanup would run past its end');
+check((await rpc(null,'spa_public_available_staff',[longService,day,at(day,'14:30')])).some(s=>s.id===second),'time-first list offers a late start');
+await reject(()=>longBook(day,'15:00',second),/SLOT_TAKEN/);
+const backToBack=await longBook(day,'11:00',first);
+check(Date.parse(backToBack.blocked_until)>Date.parse(at(day,'13:00')),'cleanup is still recorded');
+check(!(await available(day,'12:30',first))&&await available(day,'13:00',first),'only treatment blocks the next start');
+const booking=await longBook(day,'13:00',first);
+await db.query("update spa_appointments set status='in_service' where id=$1",[booking.id]);
+await db.query("update consistency_test_clock set at_time='2026-11-26T14:10:00+08:00'");
+await rpc(owner,'spa_appointment_reassign',[booking.id,second,'實際服務技師']);
+await db.query("update consistency_test_clock set at_time='2026-10-05T10:00:00+08:00'");
+const actual=(await db.query('select * from spa_appointments where id=$1',[booking.id])).rows[0];
+check(actual.staff_id===second&&actual.requested_staff_id===first&&Date.parse(actual.ends_at)===Date.parse(at(day,'15:00')),'owner can reassign an ongoing 13:00–15:00 to the 15:00 shift without changing the original request or duration');
+const conflict=await longBook(day,'14:30',third);
+await reject(()=>rpc(owner,'spa_appointment_reassign',[conflict.id,second,'衝突']),/STAFF_SERVICE_CONFLICT/);
+await rpc(owner,'spa_time_off_save',[fourth,day+'T15:30:00+08:00',day+'T16:00:00+08:00','休假']);
+await reject(()=>rpc(owner,'spa_appointment_reassign',[conflict.id,fourth,'休假']),/STAFF_LEAVE_CONFLICT/);
+check(!(await available(day,'14:30',fourth)),'leave midway through the actual treatment blocks booking');
+await rpc(owner,'spa_daily_shift_bulk_save',[second,[day,next],true,780,870,'縮短至 14:30']);
+await reject(()=>rpc(owner,'spa_daily_shift_save',[second,day,true,600,780,'開始即收班']),/EXISTING_BOOKINGS/);
+await rpc(owner,'spa_daily_shift_save',[second,next,true,780,900,'下班前']);
+const late=await longBook(next,'14:30',second);
+await rpc(owner,'spa_weekly_shift_save',[second,5,true,780,900]);
+await rpc(owner,'spa_daily_shift_bulk_delete',[second,[next]]);
+await rpc(owner,'spa_weekly_shift_save',[second,5,true,840,900]);
+await reject(()=>rpc(owner,'spa_weekly_shift_save',[second,5,true,780,870]),/EXISTING_BOOKINGS/);
+await rpc(owner,'spa_business_day_override_save',[next,true,600,900,'15:00 停止接單']);
+await reject(()=>rpc(owner,'spa_business_day_override_save',[next,true,600,870,'14:30 停止接單']),/EXISTING_BOOKINGS/);
+const pastEnd=await longBook(day,'15:00',first);
+await reject(()=>rpc(owner,'spa_appointment_reassign',[pastEnd.id,second,'已收班']),/STAFF_START_OUTSIDE_SHIFT/);
+const access=(await rpc(null,'spa_booking_link_access',[late.manage_token])).access_token;
+check((await rows(null,'spa_customer_availability',[access,late.id,night,first])).find(s=>s.time_label==='21:30').available,'customer can reschedule into the last start before closing');
+await rpc(null,'spa_customer_reschedule',[access,late.id,randomUUID(),night,at(night,'21:30'),first,'晚間時段']);
+check(!(await available(night,'21:30',first))&&await available(night,'19:30',first),'a new treatment may end exactly when an existing one starts');
+await longBook(night,'19:30',first);
+await reject(()=>longBook(night,'22:00',first),/INVALID_DATE/);
+await rpc(owner,'spa_business_day_override_save',[night,true,600,1560,'跨日營業']);
+await rpc(owner,'spa_daily_shift_save',[first,night,true,600,1500,'跨日班']);
+check(await available(night,'翌日 00:30',first)&&!(await available(night,'翌日 01:00',first)),'overnight shifts check starts against the business date');
 
 console.log(`Booking consistency checks passed: ${checks}`);await db.close();
