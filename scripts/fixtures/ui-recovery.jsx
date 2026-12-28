@@ -64,6 +64,11 @@ window.fetch=async(input,init={})=>{
   if(name==='spa_operations_convenience')return response({is_owner:role==='owner',todos:[]});
   if(name==='spa_admin_bookings')return response([]);
   if(name==='spa_customers_list')return response(customers);
+  if(name==='spa_customer_detail')return response({wallet:[],packages:[],appointments:[
+   {id:'history-done',starts_at:'2026-12-28T13:00:00+08:00',service_name:'120分方子',status:'completed',therapist:'衣衣'},
+   {id:'history-cancelled',starts_at:'2026-12-20T13:00:00+08:00',service_name:'90分方子',status:'cancelled',therapist:'不應顯示'},
+   {id:'history-legacy',starts_at:'2026-12-10T13:00:00+08:00',service_name:'45分方子',status:'completed',therapist:null}
+  ]});
   if(name==='spa_package_sellers')return response({required:true,staff:[staff]});
   if(name==='spa_package_ledger'||name==='spa_package_record'){
    const pkg=fixture.pkg??={id:'p1',name:'測試三堂套票',service_name:'頭療',bought:'2026-01-01',expires:'2099-01-01',sessions:3,remaining:3,method:'card',paid_cents:600000,entries:[]};

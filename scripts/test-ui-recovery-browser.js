@@ -162,6 +162,17 @@ await page.getByRole('button',{name:'帳戶／套票'}).click();
 const account=page.getByRole('dialog');
 await expect(account.getByText('2026/01/01 購買 3 堂')).toBeVisible();checks++;
 await expect(account.getByRole('button',{name:/加值|調整餘額/})).toHaveCount(0);checks++;
+await account.getByRole('button',{name:'歷史預約'}).click();
+const historyRows=account.locator('.customer-history-entry');
+await expect(historyRows).toHaveCount(3);checks++;
+await expect(historyRows.nth(0)).toContainText('120分方子');checks++;
+await expect(historyRows.nth(0)).toContainText('已完成 · 服務技師：衣衣');checks++;
+await expect(historyRows.nth(1)).not.toContainText('服務技師');checks++;
+await expect(historyRows.nth(2)).toContainText('服務技師：未記錄');checks++;
+for(const width of [1440,320]){
+ await page.setViewportSize({width,height:844});
+ expect(await account.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);checks++;
+}
 await account.getByRole('button',{name:'購買套票'}).click();
 await expect(account.getByLabel('療程總堂數（含贈送）')).toBeVisible();checks++;
 await account.getByRole('button',{name:'套票紀錄'}).click();

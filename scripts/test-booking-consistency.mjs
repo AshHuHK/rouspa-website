@@ -203,4 +203,14 @@ await rpc(owner,'spa_business_day_override_save',[night,true,600,1560,'跨日營
 await rpc(owner,'spa_daily_shift_save',[first,night,true,600,1500,'跨日班']);
 check(await available(night,'翌日 00:30',first)&&!(await available(night,'翌日 01:00',first)),'overnight shifts check starts against the business date');
 
+// Account history is about the actual provider, even before checkout.
+const historyRow=async()=> (await rpc(owner,'spa_customer_detail',[booking.customer_id])).appointments.find(a=>a.id===booking.id);
+check((await historyRow()).therapist===null,'in-progress appointments have no completing technician');
+await db.query("update spa_appointments set status='completed' where id=$1",[booking.id]);
+const staffName=async id=>(await db.query('select name from spa_staff where id=$1',[id])).rows[0].name;
+check((await historyRow()).therapist===await staffName(second),'history shows the actual technician rather than the requested technician');
+await rpc(owner,'spa_appointment_reassign',[booking.id,first,'更正完成人員']);
+check((await historyRow()).therapist===await staffName(first),'history follows corrections to completed appointments');
+await reject(()=>rpc(employee,'spa_customer_detail',[booking.customer_id]),/FORBIDDEN/);
+
 console.log(`Booking consistency checks passed: ${checks}`);await db.close();

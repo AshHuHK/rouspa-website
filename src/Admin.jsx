@@ -351,7 +351,10 @@ function CustomerHistory({customer}){
  return <>
   <h3>歷史預約</h3>
   {detail.appointments.length===0&&<Empty/>}
-  {detail.appointments.map(a=><p key={a.id}>{dateTime(a.starts_at)} · {a.service_name} · {statusNames[a.status]}</p>)}
+  {detail.appointments.map(a=><p key={a.id} className="customer-history-entry">
+   <span>{dateTime(a.starts_at)} · {a.service_name}</span>
+   <span>{statusNames[a.status]??a.status}{a.status==='completed'&&<> · <strong>服務技師：{a.therapist?.trim()||'未記錄'}</strong></>}</span>
+  </p>)}
   {detail.wallet.length>0&&<details><summary>既有儲值紀錄</summary>{detail.wallet.map(w=><p key={w.id}>{dateTime(w.created_at)} · {money(w.amount_cents)} · {w.note}</p>)}</details>}
  </>;
 }

@@ -219,7 +219,7 @@ export { taipeiDate, dateAfter } from './date-range.js';
 export function dateTime(iso, lang = 'zh') {
   return new Intl.DateTimeFormat(lang === 'en' ? 'en-GB' : 'zh-TW', { timeZone: 'Asia/Taipei', dateStyle: 'short', timeStyle: 'short', hour12: false }).format(new Date(iso));
 }
-export const statusNames = { pending: '待確認', confirmed: '已確認', checked_in: '已到店', completed: '已完成', cancelled: '已取消', no_show: '未到店' };
+export const statusNames = { pending: '待確認', confirmed: '已確認', checked_in: '已到店', in_service: '服務中', completed: '已完成', cancelled: '已取消', no_show: '未到店' };
 export async function exportCSV(name, rows) {
   if (!rows.length) return;
   const columns = Object.keys(rows[0]);
