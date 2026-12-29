@@ -43,6 +43,6 @@ export function quizBookableServices(key, catalog) {
 
 export function resolveQuizBookingIntent(intent, catalog) {
   const service = quizBookableServices(intent?.courseKey, catalog).find(row => row.id === intent?.serviceId);
-  if (!service) return { serviceId: '', staffId: '', method: '', step: 0, reason: 'quiz-unavailable', note: '' };
-  return { serviceId: service.id, staffId: '', method: '', step: 1, reason: 'quiz-ready', note: `頭療測驗偏好：${content.courses[intent.courseKey].name}` };
+  if (!service) return { serviceId: '', staffId: '', method: '', step: 0, reason: 'quiz-unavailable', plan: '' };
+  return { serviceId: service.id, staffId: '', method: '', step: 1, reason: 'quiz-ready', plan: content.courses[intent.courseKey].name };
 }

@@ -3,7 +3,7 @@ import { PUBLIC_BOOKING_RELEASE } from '../src/lib/public-rpc.js';
 
 const PUBLIC_RPCS = new Set([
   'spa_catalog', 'spa_store_catalog', 'spa_server_time', 'spa_public_reviews', 'spa_booking_calendar',
-  'spa_public_slots', 'spa_public_available_staff', 'spa_create_booking',
+  'spa_public_slots', 'spa_public_available_staff', 'spa_create_booking', 'spa_create_booking_with_plan',
   'spa_review_context', 'spa_submit_review', 'spa_submit_feedback',
   'spa_member_login', 'spa_member_detail', 'spa_customer_booking_list',
   'spa_customer_cancel', 'spa_customer_reschedule', 'spa_customer_availability',

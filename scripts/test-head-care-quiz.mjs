@@ -32,9 +32,9 @@ assert.deepEqual(quizBookableServices('sen',{services:[shared]}),[shared], 'a sh
 for (const patch of [{active:false},{status:'draft'},{status:'archived'},{archived_at:'2026-01-01'},{online_booking_enabled:false},{website_visible:false},{duration_minutes:120},{category_code:'add_on'},{website_content:{zh:[{name:'其他課程'}]}}]) assert.equal(quizBookableServices('sen',{services:[{...shared,...patch}]}).length,0,`never book unavailable or unrelated source ${JSON.stringify(patch)}`);
 assert.equal(quizBookableServices('unknown',{services:[shared]}).length,0);
 const intent = {source:'quiz',courseKey:'sen',serviceId:'live90',note:'client text ignored',price:1};
-assert.deepEqual(resolveQuizBookingIntent(intent,{services:[shared]}),{serviceId:'live90',staffId:'',method:'',step:1,reason:'quiz-ready',note:'頭療測驗偏好：森呼吸'});
+assert.deepEqual(resolveQuizBookingIntent(intent,{services:[shared]}),{serviceId:'live90',staffId:'',method:'',step:1,reason:'quiz-ready',plan:'森呼吸'});
 assert.equal(resolveQuizBookingIntent(intent,{services:[]}).step,0,'fresh catalogue removal returns to service selection');
-assert.equal(resolveQuizBookingIntent({...intent,serviceId:'invented'},{services:[shared]}).note,'','untrusted ID cannot carry a preference into another service');
+assert.equal(resolveQuizBookingIntent({...intent,serviceId:'invented'},{services:[shared]}).plan,'','untrusted ID cannot carry a preference into another service');
 const source = await readFile(new URL('../src/HeadCareQuiz.jsx',import.meta.url),'utf8');
 assert(!source.includes('localStorage')&&!source.includes('sessionStorage'),'answers remain in memory only');
 assert(!source.includes('course.price')&&!source.includes('course.bookingUrl'),'prototype price and URL cannot be used for checkout');

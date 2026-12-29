@@ -135,7 +135,7 @@ window.fetch=async(input,init={})=>{
     return response({month:args.p_month.slice(0,7),days:Array.from({length:count},(_,i)=>({date:`${args.p_month.slice(0,7)}-${String(i+1).padStart(2,'0')}`,status:'open',available_staff:1,start_minute:600,end_minute:1560}))});
   }
   if(name==='spa_public_slots'){fixture.slotReads++;return response(fixture.noSlots?[]:[{starts_at:`${args.p_date}T10:00:00+08:00`,time_label:'10:00',available:true,available_staff_count:1}]);}
-  if(name==='spa_create_booking'&&params.get('mode')==='retry'){
+  if(name==='spa_create_booking_with_plan'&&params.get('mode')==='retry'){
     fixture.createRequests.push({...args});
     if(!fixture.bookings){
       fixture.bookings++;fixture.noSlots=true;
@@ -145,7 +145,7 @@ window.fetch=async(input,init={})=>{
       throw new Error('PUBLIC_REQUEST_TIMEOUT');
     }
     if(JSON.stringify(args)!==JSON.stringify(fixture.createRequests[0]))return failure();
-    return response({reference:'LOCAL-ONE-BOOKING',manage_token:'00000000-0000-4000-8000-000000000001',staff_name:staff.name,booking_preference:'designated'});
+    return response({reference:'LOCAL-ONE-BOOKING',treatment_plan:args.p_plan,manage_token:'00000000-0000-4000-8000-000000000001',staff_name:staff.name,booking_preference:'designated'});
   }
   if(name==='spa_store_catalog'){
     fixture.shopReads++;if(fixture.failShop)return failure();

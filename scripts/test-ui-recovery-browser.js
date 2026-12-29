@@ -2,6 +2,43 @@
 // The fixture intercepts all APIs and cannot submit production data.
 const fixtureUrl='http://127.0.0.1:5184/scripts/fixtures/ui-recovery.html';
 let checks=0;
+// Required plan step stays horizontal, including narrow phones. A duration
+// change must not keep a previous choice or introduce a plan for 45 minutes.
+for(const [width,minutes,plan] of [[320,90,'森呼吸'],[390,120,'墨玉烏'],[1440,90,'薑暖陽']]){
+ await page.setViewportSize({width,height:844});
+ await page.goto(fixtureUrl+'?mode=retry&outcome=timeout',{waitUntil:'domcontentloaded'});
+ const next=page.getByRole('button',{name:'下一步',exact:true}),back=page.getByRole('button',{name:'上一步',exact:true});
+ const options=page.locator('.booking-plan-grid button');
+ await page.getByRole('button',{name:minutes+'分方子'}).click();
+ await next.click();
+ await expect(page.locator('[aria-current="step"]')).toHaveText('2選擇方案');checks++;
+ await expect(options.locator('strong')).toHaveText(['森呼吸','墨玉烏','薑暖陽']);checks++;
+ expect(await options.evaluateAll(nodes=>nodes.every((el,i)=>el.offsetTop===nodes[0].offsetTop&&(!i||el.offsetLeft>nodes[i-1].offsetLeft)&&el.scrollWidth<=el.clientWidth))).toBe(true);checks++;
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(width);checks++;
+ await expect(next).toBeDisabled();checks++;
+ await options.first().click();await next.click();await back.click();
+ await expect(options.first()).toHaveAttribute('aria-pressed','true');checks++;
+ await back.click();await page.getByRole('button',{name:'測試療程'}).click();await next.click();
+ await expect(page.locator('[aria-current="step"]')).toHaveText('2預約方式');checks++;
+ await back.click();await page.getByRole('button',{name:minutes+'分方子'}).click();await next.click();
+ await expect(next).toBeDisabled();checks++;
+ await page.getByRole('button',{name:plan,exact:true}).click();await next.click();
+ await page.getByRole('button',{name:'挑時間'}).click();await next.click();
+ await page.locator('.booking-two-months article').nth(1).locator('.booking-calendar-grid button').first().click();
+ await page.locator('.booking-slot-groups button').first().click();await next.click();
+ await expect(page.locator('[aria-current="step"]')).toHaveText('5確認預約');checks++;
+ await expect(page.locator('.booking-summary')).toContainText(plan);checks++;
+ await page.getByRole('textbox',{name:'您的姓名'}).fill('測試顧客');
+ await page.getByRole('textbox',{name:'您的手機號碼'}).fill('0999999999');
+ await page.getByRole('textbox',{name:'備註'}).fill('保留備註');
+ await page.getByRole('button',{name:'確認預約',exact:true}).click();
+ await page.getByRole('button',{name:'再次確認剛才預約'}).click();
+ await expect(page.locator('.booking-success')).toContainText(plan);checks++;
+ const requests=await page.evaluate(()=>window.uiFixture.createRequests);
+ expect(requests[0]).toMatchObject({p_service:'fixture-'+minutes,p_plan:plan,p_note:'保留備註'});checks++;
+ expect(requests[1]).toEqual(requests[0]);checks++;
+}
+
 for(const width of [390,768,1440]){
   await page.setViewportSize({width,height:844});
   await page.goto(`${fixtureUrl}?width=${width}`,{waitUntil:'domcontentloaded'});
@@ -85,6 +122,7 @@ await page.getByRole('button',{name:'再次確認剛才預約',exact:true}).clic
 await expect(page.getByText('LOCAL-ONE-BOOKING')).toBeVisible();checks++;
 const retry=await page.evaluate(()=>({bookings:window.uiFixture.bookings,requests:window.uiFixture.createRequests}));
 expect(retry.bookings).toBe(1);checks++;
+expect(retry.requests[0].p_plan).toBeNull();checks++;
 expect(retry.requests).toHaveLength(2);checks++;
 expect(retry.requests[1]).toEqual(retry.requests[0]);checks++;
 }

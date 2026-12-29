@@ -43,6 +43,37 @@ for(const day of [date,rosterDate]){
 }
 async function book(day,start,who=null,phone='090'+String(++phoneNumber).padStart(7,'0'),serviceId=service){const receipt=await rpc(null,'spa_create_booking',[randomUUID(),serviceId,day,`${day}T${start}:00+08:00`,who,'整合測試客人',phone,0,'']);const booking=(await db.query('select * from spa_appointments where manage_token=$1',[receipt.manage_token])).rows[0];return {...booking,receipt};}
 let phoneNumber=1;
+// Web plan choices share the original service for pricing, schedules and payroll.
+{
+ const d='2026-11-14', name='方案測試', phone='0909998888';
+ const services=(await db.query('select id,name,duration_minutes,price_cents from spa_services where active and online_booking_enabled order by duration_minutes')).rows;
+ const at=t=>d+'T'+t+':00+08:00';
+ await rpc(owner,'spa_business_day_override_save',[d,true,600,1320,'方案測試']);
+ for(const person of staff.slice(0,2))await rpc(owner,'spa_daily_shift_save',[person,d,true,600,1320,'方案測試']);
+ const make=(minutes,plan,time='10:00')=>[randomUUID(),services.find(s=>s.duration_minutes===minutes).id,d,at(time),staff[0],name,phone,'顧客備註',plan];
+ const create=args=>rpc(null,'spa_create_booking_with_plan',args);
+ for(const [minutes,plan] of [[45,'森呼吸'],[90,null],[120,''],[90,'其他']])await reject(()=>create(make(minutes,plan)),/INVALID_INPUT/);
+ for(const [minutes,plan,time] of [[45,null,'10:00'],[90,'森呼吸','11:00'],[120,'墨玉烏','13:00'],[90,'薑暖陽','16:00']]){
+  const args=make(minutes,plan,time),svc=services.find(s=>s.id===args[1]);
+  const receipt=await create(args);
+  const saved=(await db.query('select * from spa_appointments where request_id=$1',[args[0]])).rows[0];
+  const label=svc.name+(plan?' · '+plan:'');
+  check(saved.treatment_plan===plan&&saved.note==='顧客備註'&&saved.price_cents===svc.price_cents&&saved.duration_minutes_snapshot===minutes,'plan and notes independent from price and duration');
+  check((receipt.treatment_plan??null)===plan&&(await create(args)).manage_token===receipt.manage_token,'same plan retries reuse the receipt');
+  await reject(()=>create([...args.slice(0,-1),plan==='森呼吸'?'薑暖陽':'森呼吸']),/REQUEST_CONFLICT/);
+  await reject(()=>create(args.map((a,i)=>i===7?'新備註':a)),/REQUEST_CONFLICT/);
+  const listing=async user=>(await rpc(user,'spa_admin_bookings',[d,d])).find(a=>a.id===saved.id);
+  check((await listing(owner)).service_name===label&&(await listing(employee)).service_name===label,'owner and assigned technician see the correct label');
+  if(minutes===120){
+   await rpc(owner,'spa_reschedule',[saved.id,d,at('13:30'),staff[1],'更改時間及技師']);
+   const token=(await rpc(null,'spa_booking_link_access',[receipt.manage_token])).access_token;
+   check((await rpc(null,'spa_customer_booking_list',[token])).find(a=>a.id===saved.id).service_name===label,'private lookup keeps plan after rescheduling');
+   check((await rpc(owner,'spa_customer_detail',[saved.customer_id])).appointments.find(a=>a.id===saved.id).service_name===label,'member history keeps plan');
+   check((await rpc(owner,'spa_monthly_operations',[d])).days.find(a=>a.date===d).appointments.find(a=>a.id===saved.id).service_name===label,'monthly schedule keeps plan after reassignment');
+  }
+ }
+}
+
 let slot=(await rows(null,'spa_public_slots',[service,date,null])).find(row=>row.time_label==='10:00');
 check(slot.available_staff_count===staff.length,'public availability is based on every qualified free technician, without a bed-number cap');
 const allocations=[];for(let i=0;i<3;i++)allocations.push(await book(date,'10:00'));

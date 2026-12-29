@@ -25,3 +25,32 @@ html,body,#root{margin:0;width:100%;min-width:0}body{overflow-x:clip}img,svg{max
 @media(max-width:650px){.booking-calendar-grid button small{font-size:10px}.booking-calendar-week span{font-size:11px}.booking-calendar-grid button:has(.booking-day-hours){min-height:66px}.booking-calendar-grid button .booking-day-hours{font-size:10px}.booking-flow-progress li span{font-size:10px}}
 @media(max-width:340px){.booking-calendar-grid button .booking-day-hours{font-size:9px}}
 @media(prefers-reduced-motion:reduce){.booking-experience>section{animation:none}}
+
+.booking-plan-grid button {
+  align-content: center;
+  justify-items: center;
+  gap: 12px;
+  min-height: 120px;
+  padding-inline: 5px;
+}
+.booking-plan-grid button > span {
+  display: grid;
+  width: 42px;
+  aspect-ratio: 1;
+  place-items: center;
+  border: 1px solid #b39862;
+  border-radius: 50%;
+  color: #88652b;
+  font-size: 19px;
+  box-shadow: inset 0 0 0 3px #f5eee2;
+}
+.booking-plan-grid button.selected > span {
+  background: #926c35;
+  color: #fffaf0;
+}
+.booking-plan-grid strong { font-size: clamp(14px, 4vw, 17px); line-height: 1.45; }
+@media (max-width: 420px) {
+  .booking-flow-progress { gap: 3px; }
+  .booking-flow-progress li span { letter-spacing: 0; overflow-wrap: anywhere; }
+  .booking-plan-grid button { min-height: 106px; gap: 8px; }
+}
