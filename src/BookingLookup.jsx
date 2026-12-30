@@ -7,6 +7,8 @@ import { nextMonthEnd } from './lib/date-range.js';
 import { createRequestId } from './lib/request-id.js';
 import { canRebookBooking } from './lib/rebooking.js';
 import { statusNamesEn, therapistLabel, slotLabel } from './lib/public-copy.js';
+import BookingCallNotice from './BookingCallNotice.jsx';
+import { bookingBoundaries, canStartOnline, onlineSlot } from './lib/public-booking-presentation.js';
 import './booking-lookup.css';
 
 export default function BookingLookup({ lang = 'zh', standalone = false, privateToken = null, onRebook }) {
@@ -127,11 +129,13 @@ function BookingChange({ access, row, kind, lang, now, close, changed }) {
   const [reason, setReason] = useState(''), [busy, setBusy] = useState(false), [error, setError] = useState('');
   const [date, setDate] = useState(row.business_date), [staff, setStaff] = useState(row.staff_id), [start, setStart] = useState('');
   const [catalog, setCatalog] = useState(null), [slots, setSlots] = useState([]), [loading, setLoading] = useState(false), [reload, setReload] = useState(0);
-  const slotNow = useBookingClock(slots.filter(slot => slot.available).map(slot => Date.parse(slot.starts_at) - 30 * 60000));
+  const slotNow = useBookingClock(bookingBoundaries(slots));
+  const [callRequired, setCallRequired] = useState(false);
+  const online = slots.filter(slot => onlineSlot(slot, slotNow));
   const attempt = useRef(null), en = lang === 'en', t = (zh, english) => en ? english : zh;
   useLiveRefresh(() => setReload(value => value + 1), { audience: 'public', scopes: ['catalog', 'hours', 'availability'], enabled: kind === 'reschedule', paused: busy, protectEditing: false });
   useEffect(() => { if (kind !== 'reschedule' || busy) return;let live = true;publicRpc('spa_catalog').then(c => { if (live) setCatalog(c); }).catch(e => { if (live) setError(errorText(e, lang)); });return () => { live = false; }; }, [kind, reload, busy]);
-  useEffect(() => { setStart(''); }, [date, staff]);
+  useEffect(() => { setStart(''); setCallRequired(false); }, [date, staff]);
   useEffect(() => {
     if (kind !== 'reschedule' || !date || busy) return;
     let live = true;setError('');setLoading(true);
@@ -140,12 +144,12 @@ function BookingChange({ access, row, kind, lang, now, close, changed }) {
     return () => { live = false; };
   }, [access, row.id, kind, date, staff, reload, busy]);
   useEffect(() => {
-    if (busy || !slots.some(slot => slot.available && Date.parse(slot.starts_at) <= slotNow + 30 * 60000)) return;
-    setSlots(previous => previous.map(slot => Date.parse(slot.starts_at) > slotNow + 30 * 60000 ? slot : { ...slot, available: false }));
-    setStart(selected => Date.parse(selected) > slotNow + 30 * 60000 ? selected : '');
-  }, [slotNow, slots, busy]);
+    if (!busy && start && !canStartOnline(start, slotNow)) {
+      setStart(''); setCallRequired(true);
+    }
+  }, [slotNow, start, busy]);
   async function submit(e) {
-    e.preventDefault();if (busy || !canChangeBooking(row, now) || (kind === 'reschedule' && (loading || !slots.some(slot => slot.starts_at === start && slot.available && Date.parse(slot.starts_at) > slotNow + 30 * 60000)))) return;
+    e.preventDefault();if (busy || !canChangeBooking(row, now) || (kind === 'reschedule' && (loading || !online.some(slot => slot.starts_at === start)))) return;
     const payload = { p_access: access, p_appointment: row.id, p_reason: reason.trim(), ...(kind === 'reschedule' ? { p_date: date, p_start: start, p_staff: staff || null } : {}) };
     const fingerprint = JSON.stringify(payload);
     setBusy(true);setError('');
@@ -153,7 +157,13 @@ function BookingChange({ access, row, kind, lang, now, close, changed }) {
       if (attempt.current?.fingerprint !== fingerprint) attempt.current = { fingerprint, id: createRequestId() };
       const result = await publicRpc(kind === 'cancel' ? 'spa_customer_cancel' : 'spa_customer_reschedule', { ...payload, p_request: attempt.current.id });
       await changed(result, kind);
-    } catch (e) { setError(errorText(e, lang));if (e.message?.includes('SLOT_TAKEN')) { setStart('');setReload(n => n + 1); } }
+    } catch (e) {
+      if (e.message?.includes('BOOKING_CALL_REQUIRED')) {
+        setStart(''); setCallRequired(true); setReload(n => n + 1); return;
+      }
+      setError(errorText(e, lang));
+      if (e.message?.includes('SLOT_TAKEN')) { setStart('');setReload(n => n + 1); }
+    }
     finally { setBusy(false); }
   }
   return <form className="lookup-change" onSubmit={submit}>
@@ -161,13 +171,14 @@ function BookingChange({ access, row, kind, lang, now, close, changed }) {
     {kind === 'reschedule' && <div className="lookup-fields">
       <label>{t('新日期', 'New date')}<input required type="date" min={taipeiDate(new Date(now))} max={nextMonthEnd(taipeiDate(new Date(now)))} value={date} onChange={e => setDate(e.target.value)} /></label>
       <label>{t('技師', 'Therapist')}<select value={staff} onChange={e => setStaff(e.target.value)}><option value="">{t('不指定技師', 'Any therapist')}</option>{catalog?.staff.filter(s => catalog.skills.some(sk => sk.staff_id === s.id && sk.service_id === row.service_id)).map(s => <option key={s.id} value={s.id}>{therapistLabel(s, lang)}</option>)}</select></label>
-      <label className="lookup-wide">{t('可用時段', 'Available time')}<select required disabled={loading} value={start} onChange={e => setStart(e.target.value)}><option value="">{loading ? t('時段載入中…', 'Loading…') : t('請選擇時段', 'Choose a time')}</option>{slots.filter(s => s.available).map(s => <option key={s.starts_at} value={s.starts_at}>{slotLabel(s.time_label, lang)}</option>)}</select></label>
-      {!loading && !slots.some(s => s.available) && <p className="lookup-help lookup-wide">{t('此日期／技師沒有可用時段，請更換選擇。', 'No available times. Choose another date or therapist.')}</p>}
+      <label className="lookup-wide">{t('可用時段', 'Available time')}<select required disabled={loading} value={start} onChange={e => { setCallRequired(false); setStart(e.target.value); }}><option value="">{loading ? t('時段載入中…', 'Loading…') : t('請選擇時段', 'Choose a time')}</option>{online.map(s => <option key={s.starts_at} value={s.starts_at}>{slotLabel(s.time_label, lang)}</option>)}</select></label>
+      <BookingCallNotice lang={lang} expired={callRequired}/>
+      {!loading && !online.length && <p className="lookup-help lookup-wide">{t('此日期／技師沒有可用時段，請更換選擇。', 'No available times. Choose another date or therapist.')}</p>}
     </div>}
     <label>{kind === 'cancel' ? t('取消原因', 'Cancellation reason') : t('改期原因', 'Reschedule reason')}<textarea required maxLength={1000} rows={2} value={reason} onChange={e => setReason(e.target.value)} /></label>
     <p className="lookup-help">{kind === 'cancel' ? t('取消後將釋放原時段；如需再次預約，請重新選擇時段。', 'Cancelling releases the slot. A new booking is needed to reserve it again.') : t('原療程與價格不變，實際可用技師與時段會在儲存時再次確認；超出門店建議同時接客數時仍可送出，門店會致電協調。', 'Your treatment and booked price stay the same. Technician and time availability are checked again when saving; the store will call if the time exceeds the recommended simultaneous guest count.')}</p>
     {error && <><p className="lookup-alert" role="alert">{error}</p>{kind === 'reschedule' && <button type="button" disabled={busy || loading} onClick={() => setReload(value => value + 1)}>{t('重新載入時段', 'Reload availability')}</button>}</>}
-    <div className="lookup-actions"><button type="button" disabled={busy} onClick={close}>{t('返回', 'Back')}</button><button className={kind === 'cancel' ? 'lookup-danger' : 'lookup-primary'} disabled={busy || !canChangeBooking(row, now) || (kind === 'reschedule' && (!start || loading))}>{busy ? t('處理中…', 'Saving…') : kind === 'cancel' ? t('確認取消', 'Confirm cancellation') : t('確認改期', 'Confirm reschedule')}</button></div>
+    <div className="lookup-actions"><button type="button" disabled={busy} onClick={close}>{t('返回', 'Back')}</button><button className={kind === 'cancel' ? 'lookup-danger' : 'lookup-primary'} disabled={busy || !canChangeBooking(row, now) || (kind === 'reschedule' && (!online.some(slot => slot.starts_at === start) || loading))}>{busy ? t('處理中…', 'Saving…') : kind === 'cancel' ? t('確認取消', 'Confirm cancellation') : t('確認改期', 'Confirm reschedule')}</button></div>
   </form>;
 }
 

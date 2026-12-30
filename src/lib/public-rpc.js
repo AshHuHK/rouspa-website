@@ -1,6 +1,6 @@
 import { unwrapRpcResult } from './rpc-result.js';
 
-export const PUBLIC_BOOKING_RELEASE = '20261230-01';
+export const PUBLIC_BOOKING_RELEASE = '20261230-02';
 
 export function createPublicRpc({ url, key, proxyUrl = null, fetchImpl = globalThis.fetch, timeoutMs = 25000 }) {
   return async function publicRpc(name, args = {}) {

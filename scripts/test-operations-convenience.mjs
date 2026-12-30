@@ -19,7 +19,8 @@ create function spa_private.convenience_test_now() returns timestamptz language 
 const directory=new URL('../supabase/migrations/',import.meta.url);
 for(const file of (await readdir(directory)).filter(file=>file.endsWith('.sql')).sort()){
  let source=await readFile(new URL(file,directory),'utf8');
- if(['202610080006_operations_convenience.sql','202610080010_operations_event_reminders.sql','202610110001_soft_capacity_and_title_retirement.sql','202611260001_review_visibility_and_attendance_batches.sql'].includes(file))source=source.replaceAll('now()','spa_private.convenience_test_now()');
+ // Use one clock for the booking functions and the migrations that amend them.
+ if(file>='202610070001_staff_schedule_booking_flow.sql')source=source.replaceAll('now()','spa_private.convenience_test_now()');
  await db.exec(source);
 }
 await db.exec(`create or replace function spa_private.public_booking_last_date() returns date language sql stable security definer set search_path='' as $$

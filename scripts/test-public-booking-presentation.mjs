@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { bookingDayClock, bookingDayHours, bookingDayLabel } from '../src/lib/public-booking-presentation.js';
+import { bookingBoundaries, onlineSlot, phoneSlot, bookingDayClock, bookingDayHours, bookingDayLabel } from '../src/lib/public-booking-presentation.js';
 
 const overnight = { status: 'open', start_minute: 600, end_minute: 1560, available_staff: 2 };
 assert.equal(bookingDayHours(overnight), '10:00–翌日 02:00');
@@ -15,4 +15,15 @@ assert.match(bookingDayLabel('2026-12-01', overnight), /2 位可約/);
 assert.equal(bookingDayLabel('2026-12-01', { ...overnight, status: 'full' }, { method: 'staff' }), '2026-12-01 · 已滿');
 assert.equal(bookingDayLabel('2026-12-01', { status: 'past' }), '2026-12-01 · 已過日期');
 assert.equal(bookingDayLabel('2026-12-01', null), '2026-12-01 · 休班／不可預約');
-console.log('Public booking presentation checks passed: 13');
+const slot = { starts_at:'2027-01-01T00:30:00+08:00', available: true, available_staff_count: 1 };
+const now = Date.parse('2026-12-31T23:30:00+08:00');
+assert.equal(onlineSlot(slot,now),true);
+assert.equal(onlineSlot(slot,now+1),false);
+assert.equal(phoneSlot(slot,now),false);
+assert.equal(phoneSlot(slot,now+1),true);
+assert.equal(phoneSlot({...slot,available:false},now+1),true);
+assert.equal(phoneSlot({...slot,available:false,available_staff_count:0},now+1),false);
+assert.equal(phoneSlot(slot,now+3600000),false);
+assert.deepEqual(bookingBoundaries([slot]),[now+1,now+3600000]);
+assert.match(bookingDayLabel('2026-12-31',{status:'phone'}),/請致電/);
+console.log('Public booking presentation checks passed: 22');

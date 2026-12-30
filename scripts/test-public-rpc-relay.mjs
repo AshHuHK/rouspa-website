@@ -19,7 +19,7 @@ async function invoke(body = { rpc: 'spa_catalog', args: {} }, options = {}) {
 
 const catalog = await invoke();
 check(catalog.statusCode === 200 && catalog.body.test, 'anonymous catalog response is passed through');
-for (const code of ['CUSTOMER_IDENTITY_INVALID','RATE_LIMIT','SLOT_TAKEN']) {
+for (const code of ['CUSTOMER_IDENTITY_INVALID','RATE_LIMIT','SLOT_TAKEN','BOOKING_CALL_REQUIRED']) {
   const result=await invoke({rpc:'spa_create_booking',args:{}},{fetchImpl:async()=>new Response(JSON.stringify({error:code,details:'must-not-leak'}))});
   check(result.statusCode===(code==='RATE_LIMIT'?429:409)&&result.body.message===code&&!JSON.stringify(result.body).includes('must-not-leak'),'committed identity failures remain sanitized API failures: '+code);
 }

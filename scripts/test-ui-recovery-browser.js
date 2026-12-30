@@ -2,6 +2,38 @@
 // The fixture intercepts all APIs and cannot submit production data.
 const fixtureUrl='http://127.0.0.1:5184/scripts/fixtures/ui-recovery.html';
 let checks=0;
+// Near-term times are call links. No test dials or creates a real booking.
+for(const width of [320,1440]){
+ await page.setViewportSize({width,height:844});
+ await page.goto(fixtureUrl+'?lead=1',{waitUntil:'domcontentloaded'});
+ const next=page.getByRole('button',{name:'下一步',exact:true});
+ await page.getByRole('button',{name:'測試療程'}).click();await next.click();
+ await page.getByRole('button',{name:'挑時間'}).click();await next.click();
+ const call=page.getByRole('link',{name:/一小時內之預約請致電.*0978918737/});
+ await expect(call).toHaveAttribute('href','tel:0978918737');checks++;
+ await page.getByRole('button',{name:/2030-06-04/}).click();
+ await expect(page.locator('.booking-call-notice')).toContainText('10:00');checks++;
+ await expect(page.locator('.booking-call-notice')).not.toContainText('09:30');checks++;
+ await expect(page.locator('.booking-slot-groups button')).toHaveCount(2);checks++;
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(width);checks++;
+ await page.getByRole('button',{name:/10:30/}).click();await next.click();
+ await page.getByRole('textbox',{name:'您的姓名'}).fill('時間測試');
+ await page.getByRole('textbox',{name:'您的手機號碼'}).fill('0999999999');
+ if(width===320)await page.evaluate(()=>{window.uiFixture.instant='2030-06-04T09:31:00+08:00';window.dispatchEvent(new Event('focus'));});
+ else await page.getByRole('button',{name:'確認預約',exact:true}).click();
+ await expect(page.locator('.booking-call-notice')).toContainText('所選時段已停止線上預約');checks++;
+ await expect(call).toHaveAttribute('href','tel:0978918737');checks++;
+ await expect(next).toBeDisabled();checks++;
+ await page.getByRole('button',{name:/11:30/}).click();await next.click();
+ await expect(page.getByRole('textbox',{name:'您的姓名'})).toHaveValue('時間測試');checks++;
+ expect(await page.evaluate(()=>window.uiFixture.createRequests.length)).toBe(width===320?0:1);checks++;
+}
+await page.goto(fixtureUrl+'?mode=lookup-lead&lead=1',{waitUntil:'domcontentloaded'});
+await page.getByRole('button',{name:'改期預約'}).click();
+await page.getByLabel('新日期').fill('2030-06-04');
+await expect(page.locator('.booking-call-notice a')).toHaveAttribute('href','tel:0978918737');checks++;
+await expect(page.getByLabel('可用時段')).not.toContainText('10:00');checks++;
+await expect(page.getByLabel('可用時段')).toContainText('10:30');checks++;
 // Required plan step stays horizontal, including narrow phones. A duration
 // change must not keep a previous choice or introduce a plan for 45 minutes.
 for(const [width,minutes,plan] of [[320,90,'森呼吸'],[390,120,'墨玉烏'],[1440,90,'薑暖陽']]){

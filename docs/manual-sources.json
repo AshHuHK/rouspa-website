@@ -1,6 +1,6 @@
 {
-  "reviewed_at": "2026-12-29T19:55:40.093Z",
-  "manual_sha256": "ef59fb64ef5758cfba7d27d036dc236b9a742a33e9fa77c9795aea45aef0f8a8",
+  "reviewed_at": "2026-12-30T06:13:28.563Z",
+  "manual_sha256": "5da403be1db5b60844927eead610d2002960b8f920644459ede83333cc09e61e",
   "sources": {
     ".github/workflows/validate.yml": "31de911ec4585c39629e1d36cac41000f4bef723bc4b1c549478f9371d8e1395",
     "api/ask-steward.js": "8bb0f767494db39843955d7eee5ead4e1c3e374bec853f48dba2c098a9ddbeaa",
@@ -17,7 +17,7 @@
     "mobile/index.html": "b229f85c862352b799628a8969cc154ddfd21461d409d2e71648be734f1b75f6",
     "package.json": "d94835f165a6ede659cb3c5e2d0cf8fb48f5d8d5a8860c6cd4cd6205b8487a76",
     "server/ask-steward.mjs": "9423a947348adc675b4eb7c1c0d861366b5563a324c8f1d1d173f45a9e0eef58",
-    "server/public-rpc.mjs": "67cb7b7aa23cdb77687837b218224283f0c9988269a24bfa0cbeeb33abbd1df4",
+    "server/public-rpc.mjs": "b34cf1b98494f99728e755a491e8b4a9c2d50e02fee162daf257c606dccdb50d",
     "server/steward-context.mjs": "e62a4042d4e2ddb75261018f5caf57ee424f2da7794225fc67f773169691f74b",
     "server/steward-period.mjs": "77f60bd099b89aa335101c3b27bca392d1a3502067919dfffa64ae7966dd2f87",
     "src/Admin.jsx": "380aa4dc0362a14b6ad4041308dfb39b0df3196a4f281031369902977996a2ce",
@@ -25,7 +25,8 @@
     "src/ApplicationBoundary.jsx": "4b15fdd0ae9930658c94dd9d8fa492aaaf217a08da285d1b0c4a2d56b53bfcdb",
     "src/AskSteward.jsx": "cc65c5f5e5c7d55179ee92d5077a2fad998d3d821af587fe162acc21ca1062a9",
     "src/Attendance.jsx": "bee1b3d23d469fbb8be32b7c7c8cf34696ce448473d20039928eac135a907a8e",
-    "src/BookingLookup.jsx": "7c3ab2829ba6b2fe109271b22489d96d3dc99c48fd1754020a591d515b2a6068",
+    "src/BookingCallNotice.jsx": "d15e8b59e8882c90bcf8ed91df84fc701a91a9714e2e32ae5c41edf01d49dee5",
+    "src/BookingLookup.jsx": "ddb33bf3fd380272f837eef3de37d822ace68c0f848e51dcdeb49937c8f71a4a",
     "src/BookingPortal.jsx": "8665bef34b45ce2da16c7669f8a4a99c664fd6ae15da22610dbd1d877dc3e473",
     "src/BusinessOS.jsx": "10ae735c25637a3f8c961a5eaff564b04be7902d3282ef694e503bee4a57e253",
     "src/Contact.jsx": "772896bcaec3cb7e6e918c74eedfe986e552af8ff7c8ea41f5d9c5d93dd4730d",
@@ -42,7 +43,7 @@
     "src/PosWorkspace.jsx": "addc06a09e61e4c035979bdb00947972c5462a69de72afe32ac53297889651d5",
     "src/ProductCategories.jsx": "6e15c9fae72e86e5d0541fdbb7eac2e106d4fcde36ca6e31b6b2189b049ec269",
     "src/ProductEditor.jsx": "3e857f632a09812d704d552c27f90deec4efed9b0e44408d7e88b9bb4bacf823",
-    "src/PublicBookingExperience.jsx": "57f5220edd4faa514f0e37ffe045b9baa1a14ef9cb0d589e26aad3c957f118dd",
+    "src/PublicBookingExperience.jsx": "5c2ebab80de518f60680a21613006d5d9a6d42adb9b599707c7c33491c4fa248",
     "src/PublicDataStatus.jsx": "4b3f7fc3b8df223e1f1d2d34fbb2a36bb2dc038e2259e8acc11e17e2a82584a9",
     "src/PublicLineButton.jsx": "08bfa23ba43082fb0b2b4d3f3c88e53935df1cc1e2e0eff9d9066dbc2af71b55",
     "src/RosterDatePicker.jsx": "9a539f4965419797cd6f9e1d7a9d17960750745443dfce035aa45e4998ab6d15",
@@ -74,11 +75,11 @@
     "src/lib/pos-discounts.js": "0fc918d56cc05734ee2f3b0d2a6bb185373f297dc135c1e1cdeb087c0ab1dfa5",
     "src/lib/product-categories.js": "00fda9ba445bf7bff9e92e0955b33d9e00e18d7129f72e304855630e6dec3174",
     "src/lib/product-media.js": "b797c9422cee9a31f87f4f711cc35406d1d4d91841f9b00dcf34b81e901345f7",
-    "src/lib/public-booking-presentation.js": "c87b141812bc85e20c91b7db3cf287ea90661190cc18be13c3ac6f89986ee684",
+    "src/lib/public-booking-presentation.js": "e364e8cadfc448ced7f133b0a79f8f19cf82ab0d4d2808e93fb63dd19e46df23",
     "src/lib/public-config.js": "fc7998d680656d6aa366d55790ff1349aec4094a3a62d6f874984bf7cf232b12",
     "src/lib/public-copy.js": "d967b2426503fad036a8e1c4ff6d236d27b5946f0243a82f3979a972a9fc8a28",
     "src/lib/public-data.js": "372213c6ff80c8c75b9da7518a3fd819a38678b76db57a238e8cc7c0bee6ca0a",
-    "src/lib/public-rpc.js": "9fe22a6fbb5f801ad91deabdf47abc5823f04538a4fb8273d99830e9bd0664ae",
+    "src/lib/public-rpc.js": "ccb014c3a7bd16f98043342a838208514da0fd5f4c943f389f0372d1d689c774",
     "src/lib/rebooking.js": "dec9db36126aaa32b348f38ceec3e54e8501542a7c33fc52d71a75fc9481b6b1",
     "src/lib/request-id.js": "79bed167580105bffe8ffd6e44381b8199c03c80c5dd409ad67934751a5d6197",
     "src/lib/rpc-result.js": "bbf963d59ab88c67fe0ba863460460a8728b589acd62295302ff976eccdd98d8",
@@ -160,6 +161,7 @@
     "supabase/migrations/202612280001_booking_start_windows.sql": "536d9040987aeebeb8e18b3a46effbece9f9587dd354d7015c87a193d79dfb25",
     "supabase/migrations/202612280002_customer_history_therapist.sql": "c3cfc05eb1bcb4663198908da552e41fac0ecabc21dda441e476f167756acc5f",
     "supabase/migrations/202612300001_booking_treatment_plan.sql": "1f2dea95795241c5f19d43ecc63117af68811f2fb9cef326741dbcd830b51c4e",
+    "supabase/migrations/202612300002_public_booking_lead.sql": "af6dfa1cc144e119ce3fca904383fd5bd5c7f425bb1864b18520f60aa96de7c9",
     "vite.config.ios.js": "f51d57cba58adebe5231f605ee9d5f2f70c400fa2eff3e943244b98cd511ab70"
   }
 }

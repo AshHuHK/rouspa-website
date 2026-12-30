@@ -48,6 +48,22 @@ window.fetch=async(input,init={})=>{
   const response=data=>new Response(JSON.stringify(data),{status:200,headers:{'content-type':'application/json'}});
   const failure=()=>new Response(JSON.stringify({message:'PUBLIC_NETWORK_ERROR'}),{status:503,headers:{'content-type':'application/json'}});
   if(role)fixture.adminReads[name]=(fixture.adminReads[name]||0)+1;
+  if(params.has('lead')){
+    if(name==='spa_server_time')return response(fixture.instant||'2030-06-04T09:15:00+08:00');
+    if(name==='spa_booking_link_access')return response({access_token:'local',appointments:[{
+      id:'test',reference:'TEST-CHANGE',status:'confirmed',business_date:'2030-06-08',service_id:service.id,
+      starts_at:'2030-06-08T12:00:00+08:00',ends_at:'2030-06-08T12:45:00+08:00',change_before:'2030-06-07T12:00:00+08:00',
+      staff_id:staff.id,service_name:service.name,price_cents:service.price_cents
+    }]});
+    if(name==='spa_public_slots'||name==='spa_customer_availability'){
+      const slot=(time,available,count)=>({starts_at:args.p_date+'T'+time+':00+08:00',time_label:time,available,available_staff_count:count});
+      return response([slot('09:30',false,0),slot('10:00',false,1),slot('10:30',true,1),slot('11:30',true,1)]);
+    }
+    if(name==='spa_create_booking_with_plan'){
+      fixture.createRequests.push(args);
+      return new Response(JSON.stringify({message:'BOOKING_CALL_REQUIRED'}),{status:400});
+    }
+  }
   if(name==='spa_server_time')return response(new Date().toISOString());
   if(name==='spa_session')return fixture.failSession?new Response(JSON.stringify({message:'No suitable key or wrong key type',code:'PGRST301'}),{status:401}):response(role?{role:role==='restricted'?'therapist':role,staff_id:role==='owner'?null:staff.id,own_bookings_only:role==='therapist',permissions:role==='restricted'?[]:['dashboard.view','appointments.view','reviews.view'] }:{role:null});
   if(name==='spa_catalog')return response(catalog);
@@ -182,12 +198,14 @@ function RosterFixture(){
  return <div className="ops"><main><TeamOS data={roster} catalog={catalog} canManage canAccounts={false} onReload={async()=>setRoster({...fixture.roster})}/></main></div>;
 }
 function FailedScreen(){throw new Error('Synthetic render failure');}
+const {default:Lookup}=await import('../../src/BookingLookup.jsx');
 function Fixture(){
   const [data,setData]=useState(catalog),[version,setVersion]=useState(0);
   fixture.setCatalog=kind=>setData(kind==='loading'?null:kind==='empty'?{...catalog,services:[]}:kind==='no-staff'?{...catalog,staff:[]}: {...catalog});
   fixture.refreshBooking=()=>setData(current=>({...current}));
   fixture.reloadPlan=()=>setVersion(value=>value+1);
   const mode=new URLSearchParams(location.search).get('mode');
+  if(mode==='lookup-lead')return <Lookup privateToken="test" standalone/>;
   if(mode==='hours')return <div className="ops"><main><SettingsOS data={{business:{name:'測試門店'},website:{},booking:{booking_days:60},inventory:{},business_hours:[],business_overrides:[]}} onReload={async()=>{}}/></main></div>;
   if(mode==='roster')return <RosterFixture/>;
   if(mode==='hr'){

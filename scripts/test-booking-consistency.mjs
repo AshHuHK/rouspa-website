@@ -244,4 +244,49 @@ await rpc(owner,'spa_appointment_reassign',[booking.id,first,'更正完成人員
 check((await historyRow()).therapist===await staffName(first),'history follows corrections to completed appointments');
 await reject(()=>rpc(employee,'spa_customer_detail',[booking.customer_id]),/FORBIDDEN/);
 
+// Lead time uses the server clock, including public, staff and replay paths.
+{
+ const d='2026-12-06', later='2026-12-09';
+ const clock=instant=>db.query('update consistency_test_clock set at_time=$1',[d+'T'+instant+'+08:00']);
+ await clock('09:00:00');
+ for(const date of [d,later]){
+  await rpc(owner,'spa_business_day_override_save',[date,true,600,1320,'提前預約']);
+  for(const id of [first,second,third,fourth])await rpc(owner,'spa_daily_shift_save',[id,date,true,600,1320,'提前預約']);
+ }
+ await rpc(owner,'spa_daily_shift_save',[third,d,true,600,630,'僅一個時間']);
+ const calendar=async who=>(await rpc(null,'spa_booking_calendar',[longService,d,who])).days.find(day=>day.date===d);
+ const slot=async who=>(await rows(null,'spa_public_slots',[longService,d,who])).find(row=>row.time_label==='10:00');
+ const args=[randomUUID(),longService,d,at(d,'10:00'),first,'測試預約','0909900012','','墨玉烏'];
+ const create=params=>rpc(null,'spa_create_booking_with_plan',params);
+ const remote=await longBook(later,'12:00',second);
+ const token=(await rpc(null,'spa_booking_link_access',[remote.manage_token])).access_token;
+ const moveArgs=[token,remote.id,randomUUID(),d,at(d,'10:00'),second,'更改時間'];
+ const canMove=async()=>(await rows(null,'spa_customer_availability',[token,remote.id,d,second])).find(row=>row.time_label==='10:00').available;
+ check((await slot(first)).available&&(await calendar(third)).status==='open'&&await canMove(),'60 minutes exactly is still eligible');
+ check((await rpc(null,'spa_public_available_staff',[longService,d,at(d,'10:00')])).length>0,'staff choices include the exact boundary');
+ await clock('09:00:00.001');
+ const soon=await slot(third), today=await calendar(third);
+ check(!soon.available&&soon.available_staff_count===1&&today.status==='phone'&&today.available_staff===0&&today.phone_until,'only remaining opening is phone-only');
+ check((await calendar(null)).status==='open'&&(await calendar(null)).online_cutoff,'later online openings are still available');
+ check(!(await canMove()),'customer cannot move into next hour');
+ await reject(()=>rpc(null,'spa_customer_reschedule',moveArgs),/BOOKING_CALL_REQUIRED/);
+ await reject(()=>create(args),/BOOKING_CALL_REQUIRED/);
+ await reject(()=>create(args.map((v,i)=>i===4?null:v)),/BOOKING_CALL_REQUIRED/);
+ const old=[randomUUID(),longService,d,at(d,'10:00'),fourth,'測試來電','0909900013',0,''];
+ await reject(()=>rpc(null,'spa_create_booking',old),/BOOKING_CALL_REQUIRED/);
+ check((await rpc(null,'spa_public_available_staff',[longService,d,at(d,'10:00')])).length===0,'no online therapist options inside one hour');
+ const grid=async user=>(await rows(user,'spa_availability',[longService,d,fourth])).find(row=>row.time_label==='10:00').available;
+ check(!await grid(null)&&await grid(owner),'shared grid distinguishes staff entry');
+ check(!!(await rpc(owner,'spa_create_booking',old)).reference,'staff may take the same telephone booking');
+ check((await slot(fourth)).available_staff_count===0,'occupied times are not phone openings');
+ await clock('09:00:00');
+ const saved=await create(args),moved=await rpc(null,'spa_customer_reschedule',moveArgs);
+ check(saved.treatment_plan==='墨玉烏'&&moved.id===remote.id,'write and reschedule accept exactly 60 minutes');
+ await clock('09:45:00');
+ check((await create(args)).reference===saved.reference&&(await rpc(null,'spa_customer_reschedule',moveArgs)).id===remote.id,'successful request replay survives crossing cutoff');
+ await reject(()=>create(args.map((v,i)=>i===0?randomUUID():i===4?third:v)),/BOOKING_CALL_REQUIRED/);
+ await clock('10:00:00');
+ check((await slot(third)).available_staff_count===0&&(await calendar(third)).status==='full','expired times are no longer offered for telephone enquiries');
+}
+
 console.log(`Booking consistency checks passed: ${checks}`);await db.close();
