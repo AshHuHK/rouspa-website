@@ -243,6 +243,8 @@ for(const width of [1440,320]){
  await page.setViewportSize({width,height:844});
  expect(await account.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);checks++;
 }
+await account.getByRole('button',{name:'服務偏好與備註'}).click();
+await expect(account.locator('.care-latest')).toContainText('前次技師');checks++;
 await account.getByRole('button',{name:'購買套票'}).click();
 await expect(account.getByLabel('療程總堂數（含贈送）')).toBeVisible();checks++;
 await account.getByRole('button',{name:'套票紀錄'}).click();
@@ -316,6 +318,54 @@ await page.getByRole('button',{name:'結算紀錄',exact:true}).click();
 await page.getByRole('button',{name:'核對原週期',exact:true}).click();
 await expect(page.getByLabel('試算版本')).toHaveValue('rule-5');checks++;
 
+for(const width of [320,1440]){
+ await page.setViewportSize({width,height:900});
+ await page.goto(fixtureUrl+'?mode=admin&role=therapist&care=1',{waitUntil:'domcontentloaded'});
+ const area=page.locator('#staff-bookings'),panel=page.getByRole('dialog',{name:'顧客服務紀錄'});
+ const field=area.getByLabel('搜尋預約'),go=area.getByRole('button',{name:'搜尋',exact:true});
+ await expect(area.locator('[data-booking-id]')).toContainText('葉明月');checks++;
+ await expect(go).toBeDisabled();checks++;
+ await field.fill(' 葉明月 ');
+ await go.click();
+ await expect(panel.locator('.care-matches button')).toHaveCount(2);checks++;
+ await panel.getByRole('button',{name:/前次技師/}).click();
+ await expect(panel.locator('.care-latest')).toContainText('90 分鐘');checks++;
+ await expect(panel.locator('.care-latest')).toContainText('請先確認水溫');checks++;
+ await panel.locator('summary').click();
+ await expect(panel.locator('details')).toContainText('另一位技師');checks++;
+ await expect(panel.getByRole('button',{name:'編輯備註'})).toHaveCount(0);checks++;
+ await panel.getByRole('button',{name:'編輯偏好'}).click();
+ await panel.locator('textarea').fill('溫水洗護');
+ await page.evaluate(()=>{window.uiFixture.conflict=true;});
+ await panel.getByRole('button',{name:'儲存偏好'}).click();
+ await panel.getByRole('button',{name:'讀取最新版並保留草稿'}).click();
+ await expect(panel).toContainText('同事新增偏好');checks++;
+ await expect(panel.locator('textarea')).toHaveValue('溫水洗護');checks++;
+ await panel.getByRole('button',{name:'儲存偏好'}).click();
+ await expect(panel).toContainText('溫水洗護');checks++;
+ await panel.getByRole('button',{name:'新增備註'}).click();
+ await panel.locator('textarea').fill('預先備毯');
+ await panel.getByRole('button',{name:'儲存備註'}).click();
+ await panel.getByRole('button',{name:'編輯備註'}).click();
+ await panel.locator('textarea').fill('下次預先備毯');
+ await panel.getByRole('button',{name:'儲存備註'}).click();
+ await expect(panel.locator('article')).toHaveCount(2);checks++;
+ await expect(panel).toContainText('下次預先備毯');checks++;
+ expect(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);checks++;
+ await panel.getByRole('button',{name:'關閉'}).click();
+ await field.fill('TEST-CARE');
+ await field.press('Enter');
+ await expect(panel).toContainText('下次預先備毯');checks++;
+ await panel.getByRole('button',{name:'關閉'}).click();
+ await area.getByRole('button',{name:'服務紀錄與備註'}).click();
+ await expect(panel).toContainText('前次技師');checks++;
+ await expect(panel).not.toContainText('手機');checks++;
+ expect(await page.evaluate(()=>Object.keys(window.uiFixture.adminReads))).not.toContain('spa_customers_list');checks++;
+ await panel.getByRole('button',{name:'關閉'}).click();
+ await field.fill('查無此人');
+ await go.click();
+ await expect(panel).toContainText('查無可查看的顧客');checks++;
+}
 for(const role of ['therapist','manager','restricted']){
  await page.goto(fixtureUrl+`?mode=admin&role=${role}`,{waitUntil:'domcontentloaded'});
  const workspace=page.locator('.staff-workspace');

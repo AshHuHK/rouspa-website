@@ -386,3 +386,23 @@
  .ops .package-card time{grid-column:1/-1;font-size:14px;color:#75563d}
  .ops .package-card .form-grid{grid-template-columns:minmax(0,1fr)}
 }
+
+/* Staff customer search and owner handoff notes */
+.ops .toolbar .care-search{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 8px;align-items:center;flex:1 1 360px;min-width:0;margin:0}
+.ops .toolbar .care-search input{min-width:0;width:100%}
+.ops .care-search small{grid-column:1/-1;line-height:1.6}
+.ops .care-matches,.ops .customer-care{min-width:0;overflow-wrap:anywhere}
+.ops .care-matches button,.ops .care-service{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;text-align:left;line-height:1.65}
+.ops .care-matches button{width:100%;margin:5px 0;white-space:normal}
+.ops .customer-care h3,.ops .customer-care p{margin:0}
+.ops .customer-care p{white-space:pre-wrap;line-height:1.7}
+.ops .customer-care>.row{margin:20px 0 9px;justify-content:space-between}
+.ops .customer-care .care-latest{background:#f5e8d8;color:#553824;padding:14px 16px;border:1px solid #d9b993;border-radius:12px}
+.ops .customer-care .care-latest>strong{font-size:14px;color:#765139}
+.ops .customer-care article,.ops .customer-care details,.ops .customer-care details .care-service{border-top:1px solid #dfcab2;padding:12px 0}
+.ops .customer-care article p{margin-top:6px}
+.ops .customer-care small,.ops .care-service span,.ops .care-matches span{color:var(--muted);font-size:14px;line-height:1.6}
+.ops .customer-care summary{cursor:pointer;font-weight:600;padding:8px 0}
+.ops .customer-care form label,.ops .customer-care textarea{display:block;box-sizing:border-box;min-width:0;width:100%}
+.ops .customer-care textarea{margin:8px 0;font-size:16px}
+@media(max-width:580px){.ops .toolbar .care-search{flex-basis:100%}.ops .customer-care .row{gap:8px}}

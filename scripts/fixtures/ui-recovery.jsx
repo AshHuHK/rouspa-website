@@ -90,7 +90,33 @@ window.fetch=async(input,init={})=>{
    store_hours:{is_open:true,opening_minute:600,closing_minute:1560},shifts:[],rests:[],leaves:[],appointments:[]
   }]});
   if(name==='spa_operations_convenience')return response({is_owner:role==='owner',todos:[]});
-  if(name==='spa_admin_bookings')return response([]);
+  if(name==='spa_admin_bookings')return response(params.has('care')?[{
+   id:'care-booking',staff_id:staff.id,customer_id:'member-1',customer_name:'葉明月',reference:'TEST-CARE',
+   therapist:staff.name,service_name:'90分方子 · 森呼吸',status:'confirmed',starts_at:'2027-05-03T11:00:00+08:00',
+   ends_at:'2027-05-03T12:30:00+08:00',blocked_until:'2027-05-03T12:30:00+08:00'
+  }]:[]);
+  if(name==='spa_care_search'){
+   const match={id:'member-1',name:'葉明月',my_visit:'2027-05-03T11:00:00+08:00',last_visit:'2026-11-30T13:00:00+08:00',therapist:'前次技師',service:'90分方子'};
+   return response(args.p_query==='葉明月'?[match,{...match,id:'member-2',my_visit:'2026-10-11T11:00:00+08:00',therapist:'同名技師'}]:args.p_query==='TEST-CARE'?[match]:[]);
+  }
+  if(name==='spa_customer_care'||name==='spa_care_save'){
+   const chart=fixture.care??={name:'葉明月',type:'member',history:[
+    {source:'booking',starts_at:'2026-11-30T13:00:00+08:00',service:'90分方子 · 森呼吸',minutes:90,therapist:'前次技師',note:'請先確認水溫'},
+    {source:'pos',starts_at:'2026-10-30T13:00:00+08:00',service:'乾式頭療',minutes:60,therapist:'另一位技師'}
+   ],notes:[{id:'past',author:'前次技師',body:'請先詢問力道',revision:1,updated_at:'2026-10-11T13:00:00+08:00',editable:false}]};
+   if(name==='spa_care_save'){
+    const prior=chart.notes.find(n=>n.id===args.p_id);
+    if(fixture.conflict){
+     fixture.conflict=false;
+     chart.notes.push({id:args.p_id,body:'同事新增偏好',revision:1,editable:true,author:'同事',updated_at:'2026-12-10T13:00:00+08:00'});
+     return response({error:'CARE_CONFLICT'});
+    }
+    if((prior?.revision??0)!==args.p_revision)return response({error:'CARE_CONFLICT'});
+    const item={id:args.p_id,author:staff.name,body:args.p_body,updated_at:'2027-01-01T11:00:00+08:00',editable:true,revision:args.p_revision+1};
+    if(prior)Object.assign(prior,item);else chart.notes.unshift(item);
+   }
+   return response(chart);
+  }
   if(name==='spa_customers_list')return response(customers);
   if(name==='spa_customer_detail')return response({wallet:[],packages:[],appointments:[
    {id:'history-done',starts_at:'2026-12-28T13:00:00+08:00',service_name:'120分方子',status:'completed',therapist:'衣衣'},

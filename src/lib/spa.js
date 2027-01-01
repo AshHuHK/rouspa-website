@@ -14,6 +14,9 @@ export const supabase = createClient(
   { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: !isNativeOperationsApp(), flowType: 'pkce' } }
 );
 const errors = {
+  CARE_UNAVAILABLE: '這位客人的服務資料目前無法查看，請確認指派狀態並重新整理。',
+  CARE_PHONE: '請移除電話號碼後再儲存。',
+  CARE_CONFLICT: '這筆紀錄已更新，請先核對最新內容。',
   POS_DISCOUNT_INVALID: '請選擇不折扣、試營運 8 折或會員 9 折。',
   INVALID_PRODUCT_IMAGE_URL: '產品照片請使用完整的 HTTPS 網址，且不能包含帳號或密碼。',
   CUSTOMER_IDENTITY_INVALID: '姓名與手機資料無法核對，請確認原預約的完整姓名與手機，或透過私人連結／LINE 聯絡門店。',

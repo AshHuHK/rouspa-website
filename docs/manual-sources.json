@@ -1,6 +1,6 @@
 {
-  "reviewed_at": "2027-01-01T18:49:52.684Z",
-  "manual_sha256": "425048e6de7271b02065967d91821875b8286f278e51bb79ff6497ae3e46ae26",
+  "reviewed_at": "2027-01-01T20:23:00.852Z",
+  "manual_sha256": "8975657b4148b29580085d5d3139c72c75a6b84266bf08c458826e12d8509a02",
   "sources": {
     ".github/workflows/validate.yml": "31de911ec4585c39629e1d36cac41000f4bef723bc4b1c549478f9371d8e1395",
     "api/ask-steward.js": "8bb0f767494db39843955d7eee5ead4e1c3e374bec853f48dba2c098a9ddbeaa",
@@ -20,7 +20,7 @@
     "server/public-rpc.mjs": "b34cf1b98494f99728e755a491e8b4a9c2d50e02fee162daf257c606dccdb50d",
     "server/steward-context.mjs": "e62a4042d4e2ddb75261018f5caf57ee424f2da7794225fc67f773169691f74b",
     "server/steward-period.mjs": "77f60bd099b89aa335101c3b27bca392d1a3502067919dfffa64ae7966dd2f87",
-    "src/Admin.jsx": "380aa4dc0362a14b6ad4041308dfb39b0df3196a4f281031369902977996a2ce",
+    "src/Admin.jsx": "ee7729b0bff76a0f33385aae5cc4b56b372d1f873a78389573be33d9eb7581a6",
     "src/App.jsx": "60191ee942a3a02fe03ccb47eec58d6cd4565f11325f5c90572d37b77452dfb5",
     "src/ApplicationBoundary.jsx": "4b15fdd0ae9930658c94dd9d8fa492aaaf217a08da285d1b0c4a2d56b53bfcdb",
     "src/AskSteward.jsx": "cc65c5f5e5c7d55179ee92d5077a2fad998d3d821af587fe162acc21ca1062a9",
@@ -30,6 +30,7 @@
     "src/BookingPortal.jsx": "8665bef34b45ce2da16c7669f8a4a99c664fd6ae15da22610dbd1d877dc3e473",
     "src/BusinessOS.jsx": "2a6a95acfd44978cb4216971d8d318d1d98b872be6a8f95507f98ae47078347b",
     "src/Contact.jsx": "772896bcaec3cb7e6e918c74eedfe986e552af8ff7c8ea41f5d9c5d93dd4730d",
+    "src/CustomerCare.jsx": "36986591b01cd5fab0583d86d1212b01a98ab74333a5629c995055a15c29556e",
     "src/HeadCareQuiz.jsx": "912cf12a5c84c1adf5a8814c063410e8cf26de81774d61c84cfbaead99380232",
     "src/Member.jsx": "644b4ee4441b17bd30cc1aa1be2b00b9cbfde7be0c56919f86e4d1e46c906523",
     "src/OperationsConvenience.jsx": "332840d50ad55af3569944fcbc33f5a0309001f8e4c147c55c7d16a11a42ab96",
@@ -86,7 +87,7 @@
     "src/lib/seo-content.js": "82678d485913f36e75031de5107a4b6a4337debce4e8bbf67308d90a0e3524bd",
     "src/lib/seo.js": "d24357ed0e088ef0042942827ae2d546fc80f6cb5271f2f5bbe8b80da723ce98",
     "src/lib/service-content.js": "1ec1af86fbd04853cd02487ded2f71aa22b01bd99cf97b3109f7d1bad3e5236f",
-    "src/lib/spa.js": "34f66ca8654652873aeafed135ee203a5c97f13fedc6f05bbab4333d8ebd43cf",
+    "src/lib/spa.js": "59e62764951d1249d06ff4983cf4fca60af80841eba17ad797cd099c8c4fb3d0",
     "src/lib/staff-account.js": "90f5a673a0b59b621fce5685d076c10956c4be8945479239c505880ac556e341",
     "src/lib/staff-tenure.js": "b873af953bc82e32ad82ebb047eb336ba59453ef27c15b18325a4897d583d304",
     "src/lib/staff-work-roles.js": "4744250ef1cd21c5dab0596f7e1dffa34a0e662f3ff22a5c4e4a3aed111b5418",
@@ -162,6 +163,7 @@
     "supabase/migrations/202612280002_customer_history_therapist.sql": "c3cfc05eb1bcb4663198908da552e41fac0ecabc21dda441e476f167756acc5f",
     "supabase/migrations/202612300001_booking_treatment_plan.sql": "1f2dea95795241c5f19d43ecc63117af68811f2fb9cef326741dbcd830b51c4e",
     "supabase/migrations/202612300002_public_booking_lead.sql": "af6dfa1cc144e119ce3fca904383fd5bd5c7f425bb1864b18520f60aa96de7c9",
+    "supabase/migrations/202701020001_technician_customer_care.sql": "7de96fa43b374db1b515fcebaad8647dcb2f4eea57f1bc5e7b7b3231f2a9096f",
     "vite.config.ios.js": "f51d57cba58adebe5231f605ee9d5f2f70c400fa2eff3e943244b98cd511ab70"
   }
 }

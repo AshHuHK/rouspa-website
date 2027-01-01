@@ -145,7 +145,7 @@ const monthView=await call(employee,'spa_monthly_operations',['2026-10-27']),mon
 check(monthView.from==='2026-10-01'&&monthView.to==='2026-10-31'&&monthView.days.length===31,'monthly operations normalizes and bounds the selected month');
 check(monthDay.shifts.some(row=>row.staff_id===staff[0].id&&row.source==='daily'&&row.start_minute===600&&row.end_minute===1080),'monthly operations uses dated roster over weekly template');
 check(monthDay.leaves.some(row=>row.staff_id===staff[0].id&&row.reason==='教育訓練')&&monthDay.off_count>=1,'monthly operations shows overlapping leave once in the off count');
-check(monthDay.appointments.some(row=>row.id===appointment&&row.staff_id===staff[0].id&&!('room_id' in row)&&row.customer_name==='月小姐'),'employee calendar keeps actual staff, omits legacy bed assignment and reduces customer identity to surname');
+check(monthDay.appointments.some(row=>row.id===appointment&&row.staff_id===staff[0].id&&!('room_id' in row)&&row.customer_name==='月曆測試客人'&&!('phone' in row)),'employee calendar shows the full customer name for assigned bookings without phone');
 check((await call(owner,'spa_monthly_operations',['2026-10-01'])).days.find(day=>day.date==='2026-10-06').appointments.some(row=>row.id===appointment&&row.customer_name==='月曆測試客人'),'owner calendar retains the full customer name');
 check((await call(owner,'spa_monthly_operations',['2026-02-15'])).days.length===28,'monthly operations handles shorter months');
 // Overlapping treatment priority is shared across the owner and employee views.
