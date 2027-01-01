@@ -1,6 +1,6 @@
 {
-  "reviewed_at": "2026-12-30T06:13:28.563Z",
-  "manual_sha256": "5da403be1db5b60844927eead610d2002960b8f920644459ede83333cc09e61e",
+  "reviewed_at": "2027-01-01T18:49:52.684Z",
+  "manual_sha256": "425048e6de7271b02065967d91821875b8286f278e51bb79ff6497ae3e46ae26",
   "sources": {
     ".github/workflows/validate.yml": "31de911ec4585c39629e1d36cac41000f4bef723bc4b1c549478f9371d8e1395",
     "api/ask-steward.js": "8bb0f767494db39843955d7eee5ead4e1c3e374bec853f48dba2c098a9ddbeaa",
@@ -28,7 +28,7 @@
     "src/BookingCallNotice.jsx": "d15e8b59e8882c90bcf8ed91df84fc701a91a9714e2e32ae5c41edf01d49dee5",
     "src/BookingLookup.jsx": "ddb33bf3fd380272f837eef3de37d822ace68c0f848e51dcdeb49937c8f71a4a",
     "src/BookingPortal.jsx": "8665bef34b45ce2da16c7669f8a4a99c664fd6ae15da22610dbd1d877dc3e473",
-    "src/BusinessOS.jsx": "10ae735c25637a3f8c961a5eaff564b04be7902d3282ef694e503bee4a57e253",
+    "src/BusinessOS.jsx": "2a6a95acfd44978cb4216971d8d318d1d98b872be6a8f95507f98ae47078347b",
     "src/Contact.jsx": "772896bcaec3cb7e6e918c74eedfe986e552af8ff7c8ea41f5d9c5d93dd4730d",
     "src/HeadCareQuiz.jsx": "912cf12a5c84c1adf5a8814c063410e8cf26de81774d61c84cfbaead99380232",
     "src/Member.jsx": "644b4ee4441b17bd30cc1aa1be2b00b9cbfde7be0c56919f86e4d1e46c906523",
@@ -51,8 +51,8 @@
     "src/ScheduleReminders.jsx": "65ed78f1757c7cd25512ef5a427f5a03d694ed3bbd10f07efdbe434c462987f6",
     "src/Services.jsx": "7c51900f4476c3260f708f2c7a65f1d45131db3f88fe5b26a263a653b73e24f3",
     "src/Shop.jsx": "8111d6a349af53cfe65c8118d23c96e00a0343096e9bb2bc46c33d0898117f24",
-    "src/StaffPortal.jsx": "f76c2105eb9fcce25a6f2d9bed6307bd2bc92bac67008d0921551b09b0795955",
-    "src/StaffProfileEditor.jsx": "fb65da324e4b5baf2b2c70e6218d8bd4f75ebd5cf08ea623c458d3e03e9afb5c",
+    "src/StaffPortal.jsx": "4878583e49938390cdcb4dc0054d97c08a40ff98372ffdc5b3d269d87f26b630",
+    "src/StaffProfileEditor.jsx": "fe2f2a7cce2ea588f3bfffaba576d776e687126e8f58530906d0d326b776bc63",
     "src/ios-main.jsx": "528bb83bc0f04641efc901ace26435ac91741d00b607a5264db71f0e7ecf3fe7",
     "src/lib/attendance-xlsx.js": "c77a286d5d6a9be12a555a45cc20e1717aec73dd5d683366bc3634373f21f7d8",
     "src/lib/attendance.js": "6228463b5888f1866095cefb3e3ee6fd7690e223d6a7b8939b300ec313763c87",

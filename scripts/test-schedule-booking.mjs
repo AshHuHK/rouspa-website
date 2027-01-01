@@ -6,12 +6,14 @@ import assert from 'node:assert/strict';
 const db=new PGlite();let checks=0;const check=(ok,label)=>{assert.ok(ok,label);checks++;};const reject=async(fn,pattern)=>{await assert.rejects(fn,pattern);checks++;};
 await db.exec(`create role anon;create role authenticated;create role service_role;create schema auth;create table auth.users(id uuid primary key,email text);create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;create function auth.jwt() returns jsonb language sql stable as $$select coalesce(nullif(current_setting('request.jwt.claims',true),''),'{}')::jsonb$$;grant usage on schema auth to anon,authenticated;grant execute on function auth.uid(),auth.jwt() to anon,authenticated;`);
 const directory=new URL('../supabase/migrations/',import.meta.url);
+// Include bulk roster saves in the same simulated Taiwan day as approvals and booking.
+const rosterMigration='202610050001_member_rewards_smart_roster.sql';
 for(const file of (await readdir(directory)).sort()){
  let sql=await readFile(new URL(file,directory),'utf8');
- if(file==='202610070001_staff_schedule_booking_flow.sql'){
+ if(file===rosterMigration){
   await db.exec(`create table public.schedule_test_clock(at_time timestamptz);insert into public.schedule_test_clock values('2026-10-05T10:00:00+08:00');create function spa_private.schedule_test_now() returns timestamptz language sql stable as $$select at_time from public.schedule_test_clock$$;`);
  }
- if(file>='202610070001_staff_schedule_booking_flow.sql')sql=sql.replaceAll('now()','spa_private.schedule_test_now()');
+ if(file>=rosterMigration)sql=sql.replaceAll('now()','spa_private.schedule_test_now()');
  await db.exec(sql);
 }
 const owner=randomUUID(),employee=randomUUID(),staff=(await db.query("select id from spa_staff where active and employment_status='active' and is_bookable order by display_order limit 2")).rows;

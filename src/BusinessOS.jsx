@@ -11,6 +11,7 @@ import { OperationsConvenience } from './OperationsConvenience.jsx';
 import { useLiveRefresh } from './lib/useLiveRefresh.js';
 import { shiftLabel, requestedShift, sameShift, weeklyRosterFields, reconcileWeeklyRoster } from './lib/operations-drafts.js';
 import PayrollSources from './PayrollSources.jsx';
+import { isCurrentStaff } from './lib/staff-work-roles.js';
 import StaffProfileForm from './StaffProfileEditor.jsx';
 import ProductCategories from './ProductCategories.jsx';
 import ProductEditor from './ProductEditor.jsx';
@@ -153,40 +154,95 @@ function ScheduleReviewPanel({team,canManage,refreshToken,onReload,navigationCon
  </section>;
 }
 
+function staffStatus(person){
+ if(person.employment_status==='departed')return 'departed';
+ return isCurrentStaff(person)?'active':'inactive';
+}
+
+function matchesStaff(person,query){
+ const term=query.trim().toLowerCase();
+ const fields=[person.name,person.name_en,person.phone,person.job_title_name,person.title,person.employment_type_name];
+ return fields.some(value=>value?.toLowerCase().includes(term))||
+  (/^[\d\s()-]+$/.test(term)&&term.match(/\d/)&&person.phone?.replace(/\D/g,'').includes(term.replace(/\D/g,'')));
+}
+
+function StaffArchiveDirectory({people,accounts,saved}){
+ const [query,setQuery]=useState(''),[selected,setSelected]=useState(null);
+ const rows=people.filter(person=>matchesStaff(person,query));
+ const person=people.find(row=>row.id===selected);
+ if(person)return <>
+  <button type="button" onClick={()=>setSelected(null)}>← 返回封存清單</button>
+  <StaffArchiveForm row={person} saved={()=>saved(person)}/>
+ </>;
+ return <div className="staff-archive">
+  <input type="search" aria-label="搜尋已封存人員" placeholder="搜尋姓名、手機、職稱" value={query} onChange={event=>setQuery(event.target.value)}/>
+  {!rows.length&&<Empty>{people.length?'找不到符合的人員，請調整搜尋條件。':'目前沒有已封存的人員。'}</Empty>}
+  {rows.map(row=><article key={row.id}>
+   <div>
+    <h3>{row.name}</h3>
+    <p>{[row.job_title_name||row.title,row.employment_type_name,row.phone].filter(Boolean).join(' · ')}</p>
+    <small>封存於 {dateTime(row.archived_at)}{row.departed_on&&` · 離職日 ${row.departed_on}`}</small>
+   </div>
+   {!accounts.some(account=>account.staff_id===row.id&&account.role==='owner')&&
+    <button onClick={()=>setSelected(row.id)}>恢復檔案</button>}
+  </article>)}
+ </div>;
+}
+
 export function TeamOS({data,catalog,canManage,canAccounts,onReload,navigationContext}){
- const activeStaff=data.staff.filter(s=>(s.employment_status||(s.active?'active':'inactive'))==='active'&&!s.archived_at);
- const [modal,setModal]=useState(null),[query,setQuery]=useState(''),[status,setStatus]=useState('employment'),[archived,setArchived]=useState(false),[rosterStaff,setRosterStaff]=useState(activeStaff[0]?.id||'');
- const rows=data.staff.filter(s=>{const current=s.employment_status||(s.active?'active':'inactive'),statusMatch=status==='all'||(status==='employment'&&['active','departed'].includes(current))||current===status;return (archived||!s.archived_at)&&statusMatch&&`${s.name} ${s.phone} ${s.title} ${s.employment_type_name}`.toLowerCase().includes(query.toLowerCase());});
+ const activeStaff=data.staff.filter(isCurrentStaff);
+ const archived=canAccounts?data.staff.filter(s=>s.archived_at).sort((a,b)=>Date.parse(b.archived_at)-Date.parse(a.archived_at)):[];
+ const [modal,setModal]=useState(null),[query,setQuery]=useState(''),[status,setStatus]=useState('employment'),[rosterStaff,setRosterStaff]=useState(activeStaff[0]?.id||'');
+ const [restoredId,setRestoredId]=useState(null),restoredCard=useRef(null);
+ const rows=data.staff.filter(s=>!s.archived_at&&matchesStaff(s,query)&&
+  (status==='all'||(status==='employment'?staffStatus(s)!=='inactive':staffStatus(s)===status)));
+ const restored=data.staff.find(s=>s.id===restoredId&&!s.archived_at);
+ useEffect(()=>{
+  if(restored?.id)restoredCard.current?.focus();
+ },[restored?.id]);
+ const afterRestore=async person=>{
+  setStatus('all');setQuery(person.name);setRestoredId(person.id);
+  setModal(null);await onReload();
+ };
  const roles=data.role_profiles||[];
  const saved=async()=>{setModal(null);await onReload();};
  return <>
-  <div className="os-page-title"><div><h2>人員與排班</h2></div><div className="actions">{canAccounts&&<button onClick={()=>setModal({kind:'schedule-reminders'})}>職務與排班提醒</button>}{canManage&&<button className="primary" onClick={()=>setModal({kind:'profile',row:null})}>新增人員</button>}</div></div>
+  <div className="os-page-title"><div><h2>人員與排班</h2></div><div className="actions">{canAccounts&&<button onClick={()=>setModal({kind:'archives'})}>已封存人員（{archived.length}）</button>}{canAccounts&&<button onClick={()=>setModal({kind:'schedule-reminders'})}>職務與排班提醒</button>}{canManage&&<button className="primary" onClick={()=>setModal({kind:'profile',row:null})}>新增人員</button>}</div></div>
   <div id="schedule-review"><ScheduleReviewPanel team={data} canManage={canManage} refreshToken={data} onReload={onReload} navigationContext={navigationContext}/></div>
   {activeStaff.length>0&&<SmartRoster data={data} staffId={rosterStaff||activeStaff[0].id} setStaffId={setRosterStaff} canManage={canManage} onReload={onReload}/>}
-  <div className="toolbar"><input aria-label="搜尋人員" placeholder="搜尋姓名、手機、職稱" value={query} onChange={e=>setQuery(e.target.value)}/><select aria-label="任職狀態" value={status} onChange={e=>setStatus(e.target.value)}><option value="employment">在職與已離職</option>{Object.entries(employmentStatusNames).map(([id,label])=><option key={id} value={id}>{label}</option>)}<option value="all">全部（含停用／未任職）</option></select><label className="auto-refresh"><input type="checkbox" checked={archived} onChange={e=>setArchived(e.target.checked)}/>顯示已封存</label></div>
+  <div className="toolbar"><input aria-label="搜尋人員" placeholder="搜尋姓名、手機、職稱" value={query} type="search" onChange={e=>setQuery(e.target.value)}/><select aria-label="任職狀態" value={status} onChange={e=>setStatus(e.target.value)}><option value="employment">在職與已離職</option>{Object.entries(employmentStatusNames).map(([id,label])=><option key={id} value={id}>{label}</option>)}<option value="all">全部未封存人員</option></select>{query&&<button onClick={()=>setQuery('')}>清除搜尋</button>}</div>
   {!rows.length&&<Empty/>}
   <div className="grid os-team-grid">{rows.map(person=>{
-   const status=person.employment_status||(person.active?'active':'inactive');
+   const status=staffStatus(person);
    const current=status==='active';
    const account=data.accounts.find(item=>item.staff_id===person.id);
-   return <article className={`card ${status==='departed'?'staff-departed':''}`} key={person.id}>
+   const justRestored=person.id===restoredId&&!current;
+   return <article className={`card ${status==='departed'?'staff-departed':''}`} key={person.id} ref={justRestored?restoredCard:null} tabIndex={justRestored?-1:undefined}>
+    {justRestored&&<p role="status">檔案已恢復，尚未復職。登入與接單仍停用。</p>}
     <div className="os-person"><span className="os-avatar">{person.name.slice(0,1)}</span><div><h3>{person.name}</h3><p>{person.job_title_name||person.title} · {person.employment_type_name||'未設定'}</p></div></div>
     <div className="row"><span className="badge">{employmentStatusNames[status]}</span><span className="badge">{current&&person.is_bookable&&!person.archived_at?'可接單':'不接單'}</span><span className="badge">{current&&person.website_visible?'官網顯示':'官網隱藏'}</span></div>
     {person.phone&&<p>{person.phone}</p>}
     {canManage&&<div className="actions">
+     {!current&&canAccounts&&account?.role!=='owner'&&<button className="primary" onClick={()=>setModal({kind:'rehire',row:person})}>辦理復職</button>}
      <button onClick={()=>setModal({kind:'profile',row:person})}>編輯檔案</button>
      {current&&<>
       <button onClick={()=>{setRosterStaff(person.id);requestAnimationFrame(()=>document.getElementById('smart-roster')?.scrollIntoView({behavior:'smooth',block:'start'}));}}>排班日曆</button>
       <button onClick={()=>setModal({kind:'off',row:person})}>休假／封鎖</button>
       {canAccounts&&account?.role!=='owner'&&<button onClick={()=>setModal({kind:'account',row:person,account})}>登入帳號</button>}
      </>}
-     {canAccounts&&account?.role!=='owner'&&<button onClick={()=>setModal({kind:'archive',row:person})}>{person.archived_at?'恢復':'封存'}</button>}
+     {canAccounts&&account?.role!=='owner'&&<button onClick={()=>setModal({kind:'archive',row:person})}>封存</button>}
     </div>}
    </article>;
   })}</div>
   {canAccounts&&<AttendanceManager initialRange={navigationContext?.section==='attendance-review'?navigationContext:null}/>}
   <h2>休假與特殊封鎖</h2><p className="muted">這些時段會立即從官網可預約時段排除；可用於請假、休息、訓練或特殊日期停班。</p>{!data.time_off.length&&<Empty>目前沒有休假或封鎖時段。</Empty>}<div className="grid">{data.time_off.map(t=><article className="card" key={t.id}><h3>{data.staff.find(s=>s.id===t.staff_id)?.name||'已封存人員'}</h3><p>{dateTime(t.starts_at)} ～ {dateTime(t.ends_at)}</p><p className="muted">{t.reason}</p>{canManage&&<button className="danger" onClick={()=>setModal({kind:'off-delete',row:t})}>刪除</button>}</article>)}</div>
-  {modal&&<Modal title={{'schedule-reminders':'職務與排班提醒',profile:modal.row?'編輯人員':'新增人員',account:'登入帳號與角色',archive:modal.row?.archived_at?'恢復人員':'封存人員',off:'新增休假／封鎖時段','off-delete':'刪除休假／封鎖時段'}[modal.kind]} onClose={()=>setModal(null)}>{modal.kind==='schedule-reminders'&&<ScheduleReminderSettings rows={data.schedule_reminders} saved={onReload}/>} {modal.kind==='profile'&&<StaffProfileForm row={modal.row} data={data} catalog={catalog} saved={saved}/>} {modal.kind==='account'&&<StaffAccountForm row={modal.row} account={modal.account} roles={roles} saved={saved}/>} {modal.kind==='archive'&&<StaffArchiveForm row={modal.row} saved={saved}/>} {modal.kind==='off'&&<TimeOffEditor row={modal.row} saved={saved}/>} {modal.kind==='off-delete'&&<MutationForm action={()=>rpc('spa_time_off_delete',{p_id:modal.row.id})} onSaved={saved} submit="確認刪除"><p>{modal.row.reason}</p><p className="alert">刪除後，這段時間將重新開放供預約引擎判斷。</p></MutationForm>}</Modal>}
+  {modal?.kind==='archives'&&canAccounts&&<Modal title="已封存人員" onClose={()=>setModal(null)}>
+   <StaffArchiveDirectory people={archived} accounts={data.accounts} saved={afterRestore}/>
+  </Modal>}
+  {modal?.kind==='rehire'&&canAccounts&&<Modal title="辦理復職" onClose={()=>setModal(null)}>
+   <StaffProfileForm row={modal.row} rehire data={data} catalog={catalog} saved={async()=>{setRestoredId(null);setStatus('all');setQuery('');await saved();}}/>
+  </Modal>}
+  {modal&&!['archives','rehire'].includes(modal.kind)&&<Modal title={{'schedule-reminders':'職務與排班提醒',profile:modal.row?'編輯人員':'新增人員',account:'登入帳號與角色',archive:'封存人員',off:'新增休假／封鎖時段','off-delete':'刪除休假／封鎖時段'}[modal.kind]} onClose={()=>setModal(null)}>{modal.kind==='schedule-reminders'&&<ScheduleReminderSettings rows={data.schedule_reminders} saved={onReload}/>} {modal.kind==='profile'&&<StaffProfileForm row={modal.row} data={data} catalog={catalog} saved={saved}/>} {modal.kind==='account'&&<StaffAccountForm row={modal.row} account={modal.account} roles={roles} saved={saved}/>} {modal.kind==='archive'&&<StaffArchiveForm row={modal.row} saved={saved}/>} {modal.kind==='off'&&<TimeOffEditor row={modal.row} saved={saved}/>} {modal.kind==='off-delete'&&<MutationForm action={()=>rpc('spa_time_off_delete',{p_id:modal.row.id})} onSaved={saved} submit="確認刪除"><p>{modal.row.reason}</p><p className="alert">刪除後，這段時間將重新開放供預約引擎判斷。</p></MutationForm>}</Modal>}
  </>;
 }
 
@@ -205,7 +261,7 @@ function leaveTimeLabel(row,selected){const endDate=taipeiValueDate(new Date(new
 function operationsDayAria(item,date){if(!item)return date;const hours=item.store_hours?.is_open===false?'店休':`${item.shift_count} 人上班`;return `${date}，${hours}，${item.appointment_count} 筆預約，${item.off_count} 人休班或休假`;}
 
 function SmartRoster({data,staffId,setStaffId,canManage,onReload}){
- const staff=data.staff.find(s=>s.id===staffId)||data.staff.find(s=>(s.employment_status||(s.active?'active':'inactive'))==='active'&&!s.archived_at);
+ const staff=data.staff.find(s=>s.id===staffId&&isCurrentStaff(s))||data.staff.find(isCurrentStaff);
  const today=taipeiDate(),[month,setMonth]=useState(today.slice(0,7)),[selected,setSelected]=useState([today]),[pickerReset,setPickerReset]=useState(0);
  const [working,setWorking]=useState(true),[start,setStart]=useState(600),[end,setEnd]=useState(1080),[note,setNote]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const [weekDay,setWeekDay]=useState(1),[weekWorking,setWeekWorking]=useState(true),[weekStart,setWeekStart]=useState(600),[weekEnd,setWeekEnd]=useState(1080),[weekDirty,setWeekDirty]=useState(false);
@@ -229,7 +285,7 @@ function SmartRoster({data,staffId,setStaffId,canManage,onReload}){
  const restore=async()=>{if(!selected.length||busy)return;setBusy(true);setError('');setNotice('');try{await rpc('spa_daily_shift_bulk_delete',{p_staff:staff.id,p_dates:selected});await onReload();setNotice(`已讓 ${selected.length} 日恢復使用每週排班。`);}catch(e){setError(errorText(e));}finally{setBusy(false);}};
  const saveWeekly=async()=>{if(busy)return;setBusy(true);setError('');setNotice('');try{await rpc('spa_weekly_shift_save',{p_staff:staff.id,p_weekday:weekDay,p_is_working:weekWorking,p_start:Number(weekStart),p_end:Number(weekEnd)});setWeekDirty(false);await onReload();setNotice(`每週${'日一二三四五六'[weekDay]}排班已更新。`);}catch(e){setError(errorText(e));}finally{setBusy(false);}};
  return <section id="smart-roster" className="card roster-workspace">
-  <div className="roster-heading"><div><p className="eyebrow">SMART ROSTER</p><h2>智能排班日曆</h2><p className="muted">可一次選多個日期，再統一套用上班時間；點已選日期即可取消。儲存後同步官網可預約時段。</p></div><label>排班人員<select aria-label="排班人員" disabled={busy} value={staff.id} onChange={e=>{setSelected([]);setStaffId(e.target.value);}}>{data.staff.filter(s=>(s.employment_status||(s.active?'active':'inactive'))==='active'&&!s.archived_at).map(s=><option key={s.id} value={s.id}>{s.name} · {s.job_title_name||s.title}</option>)}</select></label></div>
+  <div className="roster-heading"><div><p className="eyebrow">SMART ROSTER</p><h2>智能排班日曆</h2><p className="muted">可一次選多個日期，再統一套用上班時間；點已選日期即可取消。儲存後同步官網可預約時段。</p></div><label>排班人員<select aria-label="排班人員" disabled={busy} value={staff.id} onChange={e=>{setSelected([]);setStaffId(e.target.value);}}>{data.staff.filter(isCurrentStaff).map(s=><option key={s.id} value={s.id}>{s.name} · {s.job_title_name||s.title}</option>)}</select></label></div>
   <div className="roster-layout"><div>
    <div className="roster-month-nav"><button disabled={busy} aria-label="上個月" onClick={()=>changeMonth(-1)}>‹</button><strong>{month.replace('-',' 年 ')} 月</strong><button disabled={busy} aria-label="下個月" onClick={()=>changeMonth(1)}>›</button><button disabled={busy} onClick={()=>{setMonth(today.slice(0,7));choose(today);setPickerReset(value=>value+1);}}>今天</button></div>
    <RosterDatePicker key={`${staff.id}:${month}:${pickerReset}`} cells={cells} month={month} today={today} lastDate={dateAfter(366,today)} selected={selected} scheduleFor={scheduleFor} disabled={busy} onChange={dates=>{setSelected(dates);setError('');setNotice('');}}/>

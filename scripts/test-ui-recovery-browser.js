@@ -504,11 +504,64 @@ for(const width of [320,1440]){
  expect(book.worksheets[0].getRow(2).getCell(8).value).toBe(420);checks++;
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);checks++;
 }
+// Recovery is owner-only. A restored file must stay out of scheduling until rehire.
+for(const width of [320,1440]){
+ await page.setViewportSize({width,height:900});
+ await page.goto(ownerUrl+'&archives=1',{waitUntil:'domcontentloaded'});
+ await ownerNav.getByRole('button',{name:'人員與排班',exact:true}).click();
+ const panel=page.getByRole('dialog'),card=page.locator('.os-team-grid article').filter({hasText:'回任測試'});
+ const rosterNames=page.getByLabel('排班人員',{exact:true});
+ await page.getByLabel('任職狀態',{exact:true}).selectOption('active');
+ await page.getByLabel('搜尋人員',{exact:true}).fill('無此姓名');
+ await page.getByRole('button',{name:'已封存人員（3）'}).click();
+ await expect(panel.getByRole('article')).toHaveCount(3);checks++;
+ await expect(panel).toContainText('離職日 2026-11-07');checks++;
+ expect(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);checks++;
+ const search=panel.getByLabel('搜尋已封存人員');
+ await search.fill('停用測試');
+ await expect(panel.getByRole('article')).toHaveCount(1);checks++;
+ await search.fill('0900-000-345');
+ await panel.getByRole('button',{name:'恢復檔案'}).click();
+ await panel.getByRole('button',{name:'返回封存清單'}).click();
+ await expect(search).toHaveValue('0900-000-345');checks++;
+ await panel.getByRole('button',{name:'恢復檔案'}).click();
+ const reason=panel.getByLabel('處理原因'),restore=panel.getByRole('button',{name:'恢復人員資料'});
+ await reason.fill('   ');
+ await expect(restore).toBeDisabled();checks++;
+ await reason.fill('確認回任');
+ if(width===320){
+  await page.evaluate(()=>{window.uiFixture.rejectRestore=true;});
+  await restore.click();
+  await expect(panel.getByRole('alert')).toBeVisible();checks++;
+  await expect(reason).toHaveValue('確認回任');checks++;
+  await page.evaluate(()=>{window.uiFixture.rejectRestore=false;});
+ }
+ await restore.click();
+ await expect(card).toContainText('尚未復職');checks++;
+ await expect(card).toContainText('官網隱藏');checks++;
+ await expect(card.getByRole('button',{name:'登入帳號'})).toHaveCount(0);checks++;
+ await expect(rosterNames).not.toContainText('回任測試');checks++;
+ await expect(page.getByRole('button',{name:'已封存人員（2）'})).toBeVisible();checks++;
+ expect(await page.evaluate(()=>window.uiFixture.recoveries.at(-1))).toEqual({action:'restore',staff_id:'returning',reason:'確認回任'});checks++;
+ await card.getByRole('button',{name:'編輯檔案'}).click();
+ await expect(panel.getByLabel('任職狀態',{exact:true})).toHaveValue('inactive');checks++;
+ await panel.getByRole('button',{name:'關閉'}).click();
+ await card.getByRole('button',{name:'辦理復職'}).click();
+ await expect(panel.getByLabel('預約接單')).toHaveValue('false');checks++;
+ await expect(panel.getByLabel('官網顯示')).toHaveValue('false');checks++;
+ await expect(panel.getByLabel('測試療程')).toBeChecked();checks++;
+ await panel.getByRole('button',{name:'確認復職'}).click();
+ await expect(rosterNames).toContainText('回任測試');checks++;
+ expect(await page.evaluate(()=>window.uiFixture.hrPayload)).toMatchObject({id:'returning',active:true,employment_status:'active',payroll_category_code:'02',services:['fixture-service'],is_bookable:false,website_visible:false});checks++;
+ await card.getByRole('button',{name:'登入帳號'}).click();
+ await expect(panel.getByLabel('後台登入')).toHaveValue('false');checks++;
+}
 // Owner roster selection must stay additive across mouse, real touch, keyboard,
 // background reads and batch saves. Synthetic RPCs never reach production.
 for(const width of [320,390,1440]){
  await page.setViewportSize({width,height:1000});
  await page.goto(fixtureUrl+'?mode=roster',{waitUntil:'domcontentloaded'});
+ await expect(page.getByRole('button',{name:/已封存人員/})).toHaveCount(0);checks++;
  const roster=page.locator('#smart-roster'),calendar=roster.locator('.roster-calendar');
  const selected=()=>calendar.locator('button[aria-pressed="true"]');
  const dateButton=date=>calendar.getByRole('button',{name:new RegExp('^'+date+'，')});

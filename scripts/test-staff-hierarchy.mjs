@@ -139,6 +139,33 @@ try{
  await rpc('spa_staff_profile_save_v2',[{...contractor.body,id:contractor.id,contract_credited_from:'2026-08-01',...classificationPayload({role:'technician',category:'01',rankCode:'ft_junior'},titles)}]);
  const formerContractor=await one('select payroll_category_code,contract_started_on,contract_credited_from from spa_staff where id=$1',[contractor.id]);
  check(formerContractor.payroll_category_code==='01'&&formerContractor.contract_started_on===null&&formerContractor.contract_credited_from===null,'contractor to employee clears only current contract fields and preserves dated history');
+ // Exercise the same employee, role and service across archive, recovery and rehire.
+ const recover=await create('測試復職','02','ft_mid'),login=randomUUID();
+ await q("insert into auth.users values($1,'return@example.test')",[login]);
+ await q("insert into spa_roles(user_id,role,staff_id,active,login_name)values($1,'therapist',$2,true,'return_test')",[login,recover.id]);
+ await rpc('spa_daily_shift_save',[recover.id,'2026-11-29',true,600,900,'留存班表']);
+ const dossier=async()=> (await rpc('spa_team_os')).staff.find(row=>row.id===recover.id);
+ const published=async()=>{const catalog=await rpc('spa_catalog',[],null);return [...catalog.staff,...catalog.website_staff].some(s=>s.id===recover.id);};
+ const loginDisabled=async()=> (await one("select active from spa_roles where user_id=$1 and staff_id=$2",[login,recover.id]))?.active===false;
+ const payClass=()=>one("select category,rank_no from spa_private.payroll_classification_on($1,'2026-12-01',$2)",[recover.id,rule]);
+ const originalPayClass=await payClass();
+ check(await published(),'returning technician starts as publicly visible');
+ await rejects(()=>rpc('spa_staff_archive',[recover.id,true,'  ']),/REASON_REQUIRED/);
+ await rpc('spa_staff_archive',[recover.id,true,'測試封存']);
+ const archived=await dossier();
+ check(archived.archived_at&&!archived.active&&await loginDisabled()&&!(await published()),'owner can find the archived profile but booking and login are stopped');
+ await rejects(()=>rpc('spa_staff_archive',[recover.id,false,'測試恢復'],employee),/FORBIDDEN/);
+ await rpc('spa_staff_archive',[recover.id,false,'測試恢復']);
+ const restored=await dossier();
+ check(!restored.archived_at&&!restored.active&&await loginDisabled()&&!(await published()),'restoring a profile does not restore work, visibility or login');
+ check((await rpc('spa_team_os')).daily_shifts.some(s=>s.staff_id===recover.id&&s.business_date==='2026-11-29'),'recovery retains the existing schedule');
+ const rehire={...restored,services:[service],active:true,employment_status:'active',is_bookable:false,website_visible:false,payroll_effective_on:'2026-11-27'};
+ check(await rpc('spa_staff_profile_save_v2',[rehire])===recover.id,'rehire edits the same profile');
+ check((await dossier()).active&&await loginDisabled()&&!(await published()),'active again without automatic login or public booking');
+ assert.deepEqual(await payClass(),originalPayClass);checks++;
+ check((await rpc('spa_catalog',[],null)).skills.some(skill=>skill.staff_id===recover.id&&skill.service_id===service),'existing service qualifications are retained');
+ await rpc('spa_staff_profile_save_v2',[{...rehire,is_bookable:true,website_visible:true}]);
+ check(await published()&&await loginDisabled(),'explicitly reopening bookings still does not re-enable login');
  // The one-time production cleanup must reject business references and
  // remove only the exact disposable, already archived seed identities.
  await db.exec("update spa_staff set archived_at=public.hierarchy_test_clock() where name in ('陳柏翰','王詩涵','張家豪','李靜怡','吳俊霖')");

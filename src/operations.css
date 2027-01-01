@@ -364,6 +364,14 @@
 .ops .package-card h3,.ops .package-actions h3{margin:0}
 .ops .package-card header>strong{border-radius:99px;padding:6px 12px;background:#70442c;color:#fff9ee}
 .ops .package-purchase{display:flex;flex-wrap:wrap;gap:4px 12px;padding:12px 14px;border-radius:10px;background:#f3e5d1;margin-top:12px}
+.ops .staff-archive{margin-top:16px;display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+.ops .staff-archive input{width:100%;min-width:0}
+.ops .staff-archive article{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid #d9c2a9;padding:16px 0 4px}
+.ops .staff-archive article>div{min-width:0;overflow-wrap:anywhere}
+.ops .staff-archive h3,.ops .staff-archive p{margin:0 0 5px}
+.ops .staff-archive small{color:var(--muted)}
+.ops .os-team-grid article[tabindex="-1"]{scroll-margin-top:112px}
+.ops .os-team-grid article:focus{outline:2px solid var(--gold);outline-offset:3px}
 .ops .package-purchase strong{width:100%}
 .ops .package-card ol{padding:0;margin:0;list-style:none}
 .ops .package-card li{display:grid;grid-template-columns:auto 1fr auto;gap:5px 12px;align-items:center;padding:13px 0;border-bottom:1px solid #dfcab2}

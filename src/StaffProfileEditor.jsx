@@ -2,18 +2,25 @@ import { useState } from 'react';
 import { Field, MutationForm } from './OperationsShared.jsx';
 import { rpc, taipeiDate } from './lib/spa.js';
 import { tenureLabel } from './lib/staff-tenure.js';
-import { classificationPayload, staffClassification, technicianRanks } from './lib/staff-work-roles.js';
+import { classificationPayload, isCurrentStaff, staffClassification, technicianRanks } from './lib/staff-work-roles.js';
 
 const statusNames = { active: '在職', departed: '已離職', inactive: '停用／未任職' };
 
-export default function StaffProfileEditor({ row, data, catalog, saved }) {
+export default function StaffProfileEditor({ row, data, catalog, saved, rehire = false }) {
   const titles = data.job_titles.filter(title => title.active && (!title.legacy || title.id === row?.job_title_id));
   const assignedTitle = row?.job_title_id ? data.job_titles.find(title => title.id === row.job_title_id) : null;
   const retiredTitle = assignedTitle && (!assignedTitle.active || assignedTitle.archived_at) ? assignedTitle : null;
   const firstTitle = titles.find(title => title.code === 'ft_probation') || titles.find(title => !title.legacy);
   const [form, setForm] = useState(row ? {
-    ...row, payroll_effective_on:row.hire_date>taipeiDate()?row.hire_date:taipeiDate(), employment_status: row.employment_status || (row.active ? 'active' : 'inactive'),
-    departed_on: row.departed_on || '', departure_reason: row.departure_reason || '', contract_started_on: row.contract_started_on || ''
+    ...row, payroll_effective_on:row.hire_date>taipeiDate()?row.hire_date:taipeiDate(),
+    employment_status: rehire || isCurrentStaff(row) ? 'active' : row.employment_status === 'departed' ? 'departed' : 'inactive',
+    active: rehire || isCurrentStaff(row),
+    // Restoring an archived file leaves the old publication flags in storage.
+    // Never republish a technician just because the owner saves a profile.
+    is_bookable: isCurrentStaff(row) && row.is_bookable,
+    website_visible: isCurrentStaff(row) && row.website_visible,
+    departed_on: rehire ? '' : row.departed_on || '', departure_reason: rehire ? '' : row.departure_reason || '',
+    contract_started_on: row.contract_started_on || ''
   } : {
     name: '', name_en: '', title: firstTitle?.name || '', job_title_id: firstTitle?.id || '',
     employment_type_code: firstTitle?.allowed_employment_types?.[0] || 'full_time',
@@ -45,7 +52,8 @@ export default function StaffProfileEditor({ row, data, catalog, saved }) {
       website_visible: technician && form.employment_status === 'active' && !!form.website_visible,
       services: technician ? services : [] } });
   };
-  return <MutationForm action={action} onSaved={saved}>
+  return <MutationForm action={action} onSaved={saved} submit={rehire?'確認復職':'儲存'}>
+    {rehire&&<p className="alert">將「{row.name}」改為在職，沿用原檔案與既有班表{row.departed_on?`，清除目前的離職日期（${row.departed_on}）與離職原因`:''}。請先核對到職日、職級與服務資格。預設不接單、官網隱藏，登入須另行啟用。</p>}
     {retiredTitle&&<p className="alert" role="alert">原職稱已停止使用。請保留歷史資料，請由店主明確選擇六階、兼職或承攬技師職稱後，才可重新接服務。</p>}
     {(assignedTitle?.legacy || assignedTitle?.code === 'ft_senior_advanced') && <p className="alert">這位人員仍使用舊職稱。請由店主選定新職級；系統不會依年資擅自升等。對應前的新制度薪資只能試算，不能完成結算。</p>}
     <p className="muted">排班模式為自由排班，職務提醒由「職務與排班提醒」集中維護。</p>
@@ -72,7 +80,7 @@ export default function StaffProfileEditor({ row, data, catalog, saved }) {
       {text('分類生效日期', 'payroll_effective_on', 'date', {required:true, min:form.hire_date||'1900-01-01'})}{text('生日', 'birth_date', 'date')}{text('到職日', 'hire_date', 'date')}
       {mapped?.employment_type_code === 'contractor' && <>{text('承攬年資合併起日（選填）','contract_credited_from','date',{min:form.hire_date||'1900-01-01',max:form.contract_started_on||undefined})}{text('承攬合作開始日期', 'contract_started_on', 'date', { required: true, min: form.hire_date || '1900-01-01', max: form.departed_on || undefined })}<p className="muted">請填實際開始承攬的日期，用於核對承攬年資與薪資制度。</p></>}
       <Field label="工作年資"><input readOnly value={tenureLabel({hire_date:form.hire_date,departed_on:form.departed_on})} /></Field>
-      <Field label="任職狀態"><select value={form.employment_status} onChange={event => {
+      <Field label="任職狀態"><select disabled={rehire} value={form.employment_status} onChange={event => {
         const value = event.target.value;
         setForm(previous => ({ ...previous, employment_status: value, active: value === 'active',
           departed_on: value === 'departed' ? previous.departed_on || taipeiDate() : '',

@@ -45,8 +45,8 @@ export function StaffAccountForm({row,account,saved,roles=[]}) {
 export function StaffArchiveForm({row,saved}) {
  const [reason,setReason]=useState('');
  const archived=!!row.archived_at;
- return <MutationForm action={()=>accountAction({action:archived?'restore':'archive',staff_id:row.id,reason})} onSaved={saved} submit={archived?'恢復人員資料':'確認封存並停用登入'}>
- <p>{row.name}</p><p>{archived?'恢復後預設不接單、不可登入，請再設定排班、接單與登入權限。':'封存後停止接單並停用後台登入。歷史療程、薪酬設定、提成與評價保留。已有未結束預約時，請先處理預約。'}</p>
+ return <MutationForm disabled={!reason.trim()} action={()=>accountAction({action:archived?'restore':'archive',staff_id:row.id,reason:reason.trim()})} onSaved={saved} submit={archived?'恢復人員資料':'確認封存並停用登入'}>
+ <p><strong>{row.name}</strong>{row.phone&&` · ${row.phone}`}</p><p>{archived?'恢復原檔案與歷史紀錄，暫不恢復在職、接單或登入。若要重新任職，請在恢復後點選「辦理復職」。':'封存後停止接單並停用後台登入。歷史療程、薪酬設定、提成與評價保留。已有未結束預約時，請先處理預約。'}</p>
  <Field label="處理原因"><textarea required maxLength={1000} value={reason} onChange={e=>setReason(e.target.value)}/></Field></MutationForm>;
 }
 function scheduleCells(month){const [y,m]=month.split('-').map(Number),first=new Date(Date.UTC(y,m-1,1)),pad=(first.getUTCDay()+6)%7,last=new Date(Date.UTC(y,m,0)).getUTCDate(),out=Array(pad).fill(null);for(let day=1;day<=last;day++)out.push(`${month}-${String(day).padStart(2,'0')}`);while(out.length%7)out.push(null);return out;}

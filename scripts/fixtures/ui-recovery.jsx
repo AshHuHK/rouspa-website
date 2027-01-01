@@ -35,6 +35,18 @@ fixture.roster={staff:[{...staff,job_title_name:'初級技師',employment_status
  {id:'fixture-staff-2',name:'第二位測試技師',active:true,job_title_name:'初級技師',employment_status:'active'}],accounts:[],time_off:[],daily_shifts:[],
  shifts:[...Array(7).keys()].flatMap(weekday=>[{staff_id:staff.id,weekday,start_minute:600,end_minute:1080},{staff_id:'fixture-staff-2',weekday,start_minute:780,end_minute:1260}])};
 fixture.rosterRequests=[];
+if(params.has('archives')){
+ const profile={id:'returning',name:'回任測試',phone:'0900000345',active:false,employment_status:'active',
+  job_title_id:'ft_mid',job_title_name:'中階技師',employment_type_code:'part_time',employment_type_name:'兼職',
+  payroll_category_code:'02',archived_at:'2026-11-08T04:00:00Z',is_bookable:true,website_visible:true};
+ fixture.roster.job_titles=[{id:'ft_mid',code:'ft_mid',active:true,work_category:'technician',name:'中階技師',allowed_employment_types:['full_time','part_time']}];
+ fixture.roster.staff.push(profile,
+  {...profile,id:'off',name:'停用測試',phone:'0900000346',employment_status:'inactive'},
+  {...profile,id:'former',name:'離職測試',phone:'0900000347',employment_status:'departed',departed_on:'2026-11-07',departure_reason:'測試'});
+ fixture.roster.accounts.push({staff_id:profile.id,role:'therapist',active:false,username:profile.phone});
+ catalog.skills.push({staff_id:profile.id,service_id:service.id,enabled:true});
+ fixture.recoveries=[];
+}
 window.uiFixture=fixture;
 const NativeSocket=window.WebSocket;
 window.WebSocket=class extends EventTarget {
@@ -96,6 +108,17 @@ window.fetch=async(input,init={})=>{
     pkg.remaining+=delta;
    }
    return response([pkg]);
+  }
+  if(params.has('archives')){
+   if(name==='spa_team_os')return response(fixture.roster);
+   if(name==='staff-accounts'){
+    fixture.recoveries.push(args);
+    const row=fixture.roster.staff.find(person=>person.id===args.staff_id);
+    if(fixture.rejectRestore||args.action!=='restore'||!row?.archived_at)return response({error:'ACCOUNT_CONFLICT'});
+    row.archived_at=null;row.active=false;
+    return response({archived:false});
+   }
+   if(name==='spa_staff_profile_save_v2')Object.assign(fixture.roster.staff.find(person=>person.id===args.p_payload.id),args.p_payload);
   }
   if(name==='spa_staff_profile_save_v2'){fixture.hrPayload=args.p_payload;return response('saved-staff');}
   if(name==='spa_team_os')return response({schedule_reminders:fixture.reminders,staff:[{...staff,phone:'0912000800',email:null,title:'試用技師',
