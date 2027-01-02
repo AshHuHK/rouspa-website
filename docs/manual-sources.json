@@ -1,6 +1,6 @@
 {
-  "reviewed_at": "2027-01-01T20:23:00.852Z",
-  "manual_sha256": "8975657b4148b29580085d5d3139c72c75a6b84266bf08c458826e12d8509a02",
+  "reviewed_at": "2027-01-02T11:11:39.892Z",
+  "manual_sha256": "b381b1c3b26ed4f3a7c324adca2a0dda05b24a0b6c8ab144f16155bc35c94860",
   "sources": {
     ".github/workflows/validate.yml": "31de911ec4585c39629e1d36cac41000f4bef723bc4b1c549478f9371d8e1395",
     "api/ask-steward.js": "8bb0f767494db39843955d7eee5ead4e1c3e374bec853f48dba2c098a9ddbeaa",
@@ -28,7 +28,7 @@
     "src/BookingCallNotice.jsx": "d15e8b59e8882c90bcf8ed91df84fc701a91a9714e2e32ae5c41edf01d49dee5",
     "src/BookingLookup.jsx": "ddb33bf3fd380272f837eef3de37d822ace68c0f848e51dcdeb49937c8f71a4a",
     "src/BookingPortal.jsx": "8665bef34b45ce2da16c7669f8a4a99c664fd6ae15da22610dbd1d877dc3e473",
-    "src/BusinessOS.jsx": "2a6a95acfd44978cb4216971d8d318d1d98b872be6a8f95507f98ae47078347b",
+    "src/BusinessOS.jsx": "3f8c829ffe1df9de7e2359aceab782c9daf56993c3a39f647c8e6c6274c5d5b5",
     "src/Contact.jsx": "772896bcaec3cb7e6e918c74eedfe986e552af8ff7c8ea41f5d9c5d93dd4730d",
     "src/CustomerCare.jsx": "36986591b01cd5fab0583d86d1212b01a98ab74333a5629c995055a15c29556e",
     "src/HeadCareQuiz.jsx": "912cf12a5c84c1adf5a8814c063410e8cf26de81774d61c84cfbaead99380232",
@@ -52,7 +52,7 @@
     "src/ScheduleReminders.jsx": "65ed78f1757c7cd25512ef5a427f5a03d694ed3bbd10f07efdbe434c462987f6",
     "src/Services.jsx": "7c51900f4476c3260f708f2c7a65f1d45131db3f88fe5b26a263a653b73e24f3",
     "src/Shop.jsx": "8111d6a349af53cfe65c8118d23c96e00a0343096e9bb2bc46c33d0898117f24",
-    "src/StaffPortal.jsx": "4878583e49938390cdcb4dc0054d97c08a40ff98372ffdc5b3d269d87f26b630",
+    "src/StaffPortal.jsx": "baa502a606305e19f00a5586b6fad35b92183fbfe3815c1a5c89382695cfb225",
     "src/StaffProfileEditor.jsx": "fe2f2a7cce2ea588f3bfffaba576d776e687126e8f58530906d0d326b776bc63",
     "src/ios-main.jsx": "528bb83bc0f04641efc901ace26435ac91741d00b607a5264db71f0e7ecf3fe7",
     "src/lib/attendance-xlsx.js": "c77a286d5d6a9be12a555a45cc20e1717aec73dd5d683366bc3634373f21f7d8",
@@ -164,6 +164,7 @@
     "supabase/migrations/202612300001_booking_treatment_plan.sql": "1f2dea95795241c5f19d43ecc63117af68811f2fb9cef326741dbcd830b51c4e",
     "supabase/migrations/202612300002_public_booking_lead.sql": "af6dfa1cc144e119ce3fca904383fd5bd5c7f425bb1864b18520f60aa96de7c9",
     "supabase/migrations/202701020001_technician_customer_care.sql": "7de96fa43b374db1b515fcebaad8647dcb2f4eea57f1bc5e7b7b3231f2a9096f",
+    "supabase/migrations/202701020002_current_staff_roster.sql": "d5acbd74891fc3c5f7facf5f313608e0d562501cab825663fc9cce51958dd923",
     "vite.config.ios.js": "f51d57cba58adebe5231f605ee9d5f2f70c400fa2eff3e943244b98cd511ab70"
   }
 }

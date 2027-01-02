@@ -236,7 +236,6 @@
 
 /* Mobile editing: keep fields readable and the last action above the launchers. */
 .ops .schedule-calendar-scroll{min-width:0;overflow-x:auto;overscroll-behavior-x:contain}.ops .schedule-calendar-scroll:focus-visible{outline:2px solid #80622d;outline-offset:3px}
-@media(max-width:480px){.ops .schedule-calendar-scroll .schedule-weekdays,.ops .schedule-calendar-scroll .schedule-month-grid{min-width:440px}}
 .ops .roster-selection-tools{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:center}
 .ops .roster-selection-tools button{min-height:44px}
 .ops .roster-selection-tools p{flex-basis:100%;margin:0}
@@ -406,3 +405,39 @@
 .ops .customer-care form label,.ops .customer-care textarea{display:block;box-sizing:border-box;min-width:0;width:100%}
 .ops .customer-care textarea{margin:8px 0;font-size:16px}
 @media(max-width:580px){.ops .toolbar .care-search{flex-basis:100%}.ops .customer-care .row{gap:8px}}
+
+/* Keep month choice and the review action visible before the calendar. */
+.ops .staff-schedule-heading{align-items:center}
+.ops .staff-month-switch{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;flex:0 1 390px;background:#f2e4d5;padding:5px;border-radius:14px}
+.ops .staff-month-switch button{display:grid;gap:3px;min-width:0;border:1px solid transparent;background:transparent;border-radius:10px;padding:10px 4px;text-align:center;color:#62412c}
+.ops .staff-month-switch button[aria-pressed=true]{background:#70482f;color:#fffaf4;box-shadow:0 2px 6px #62351c30}
+.ops .staff-month-switch strong{font-size:16px;line-height:1.5}
+.ops .staff-month-switch span{font-size:13px;letter-spacing:.03em}
+.ops .staff-month-info{display:flex;align-items:center;gap:16px;justify-content:space-between;margin:20px 0 14px}
+.ops .staff-month-info h3{margin:0 0 5px}
+.ops .staff-month-info p{margin:0;font-size:14px;line-height:1.65}
+.ops .staff-month-info .primary{flex:none;min-height:46px}
+.ops .staff-schedule-layout>*,.ops .schedule-self-editor .form-grid>*{min-width:0}
+.ops .schedule-self-editor{scroll-margin:84px 0 90px;align-self:start;overflow-wrap:anywhere}
+.ops .schedule-self-editor:focus-visible{outline:2px solid #855532;outline-offset:3px}
+.ops .schedule-self-editor .primary{min-height:48px;font-size:16px;margin-top:12px}
+.ops .schedule-self-editor :is(input,select,textarea){width:100%;min-width:0;box-sizing:border-box}
+.ops .staff-schedule-self .schedule-month-grid button[aria-current=date]{border:2px solid #8d582c}
+.ops .staff-schedule-self .schedule-month-grid button[aria-current=date] strong::after{content:'今';margin-left:3px;font-size:11px}
+.ops .staff-schedule-self .schedule-month-grid button em{font-size:11px;line-height:1.5;white-space:nowrap;background:#ede2d6;color:#51331e}
+.ops .staff-schedule-self .schedule-month-grid button em.shift-waiting{background:#f8dfad;color:#67380d}
+@media(max-width:760px){
+ .ops .staff-schedule-self{padding:16px 10px}
+ .ops .staff-schedule-self .schedule-weekdays span{padding:4px 0;text-align:center;font-size:11px}
+ .ops .staff-schedule-self .schedule-month-grid button{align-items:center;letter-spacing:0;text-align:center;padding:5px 1px}
+ .ops .staff-schedule-self .schedule-month-grid button small{max-width:calc(100% - 5px);letter-spacing:0;font-variant-numeric:tabular-nums}
+ .ops .staff-schedule-self .schedule-month-grid button small span{white-space:normal;word-break:keep-all;overflow-wrap:normal}
+ .ops .staff-schedule-self .schedule-month-grid button em{font-size:10px;letter-spacing:0;padding:2px 0;width:100%}
+ .ops .staff-month-switch{margin-top:12px}
+ .ops .staff-month-info{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+ .ops .staff-schedule-self .schedule-self-editor .form-grid{grid-template-columns:minmax(0,1fr)}
+ .ops .schedule-time-control{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:8px}
+ .ops .schedule-time-control label{min-width:0}
+ .ops .schedule-time-control :is(input,select){padding-inline:5px}
+ .ops .staff-schedule-self .schedule-self-editor :is(input,select,textarea){font-size:16px}
+}

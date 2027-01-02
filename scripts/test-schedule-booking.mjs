@@ -110,4 +110,32 @@ for(const day of ['2027-01-01','2027-01-29']){
  const publicDay=(await call(null,'spa_booking_calendar',[service,'2027-01-01',staff[0].id])).days.find(r=>r.date===day);
  check(!publicDay.available_slots&&publicDay.status!=='open','no bookable slots on approved leave');
 }
+// The same approved days move into the personal current-month view in Taipei.
+await clock('2027-01-02T00:05:00+08:00');
+const january=await call(employee,'spa_staff_schedule_plan');
+check(january.today==='2027-01-02'&&january.current_days.length===31&&january.days.length===28&&january.edit_open,'January and February are independent, including at local midnight');
+check(january.current_days[0].business_date==='2027-01-01'&&!january.current_days[0].is_working&&!january.current_days[28].is_working,'past and future approved rests persist after rollover');
+await reject(()=>call(employee,'spa_staff_schedule_request',['2027-01-01',true,600,900,'過去日期']),/INVALID_INPUT/);
+await reject(()=>call(employee,'spa_staff_schedule_request',['2027-02-01',true,600,900,'下月開放中']),/SCHEDULE_EDIT_OPEN/);
+await reject(()=>call(employee,'spa_staff_schedule_submit',['2027-01-01',days]),/INVALID_SCHEDULE/);
+const today=january.today;
+await call(owner,'spa_daily_shift_bulk_save',[staff[0].id,[today],true,600,840,'']);
+await call(owner,'spa_daily_shift_bulk_save',[staff[1].id,[today],false,600,840,'']);
+const change=await call(employee,'spa_staff_schedule_request',[today,true,630,960,'今天調整時段']);
+const waiting=await call(employee,'spa_staff_schedule_plan');
+check(waiting.current_days[1].is_working&&waiting.current_days[1].start_minute===600&&waiting.requests.some(r=>r.id===change&&r.status==='pending'),'pending request keeps own official schedule unchanged');
+check((await call(owner,'spa_schedule_admin')).requests.some(r=>r.id===change&&r.business_date===today),'owner sees this month request in next-month submission window');
+await reject(()=>call(employee,'spa_staff_schedule_request',[today,false,600,840,'重複申請']),/duplicate key|pending/i);
+await call(owner,'spa_schedule_approve_checked',[change,'',true,600,840]);
+const accepted=await call(employee,'spa_staff_schedule_plan');
+check(accepted.current_days[1].start_minute===630&&accepted.current_days[1].end_minute===960&&accepted.requests.some(r=>r.id===change&&r.status==='approved'),'owner approval updates employee view');
+const denied=await call(employee,'spa_staff_schedule_request',[today,false,630,960,'整天休班']);
+await call(owner,'spa_staff_schedule_request_review',[denied,false,'保留原班']);
+check((await call(employee,'spa_staff_schedule_plan')).current_days[1].is_working,'rejected request keeps official shift');
+await clock('2027-01-08T00:00:00+08:00');
+const later=await call(employee,'spa_staff_schedule_plan');
+check(!later.edit_open&&later.current_days.length===31&&later.days.length===28,'locking self-submit does not hide either calendar');
+await clock('2028-02-29T12:00:00+08:00');
+const leap=await call(employee,'spa_staff_schedule_plan');
+check(leap.current_days.length===29&&leap.current_days[28].business_date===leap.today&&leap.target_month==='2028-03-01','leap day included exactly once');
 console.log(`Schedule and booking checks passed: ${checks}`);await db.close();

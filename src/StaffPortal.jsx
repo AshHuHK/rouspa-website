@@ -67,76 +67,169 @@ const scheduleEditor = day => ({is_working:!!day?.is_working,start_minute:Number
 function EmployeeRosterCalendar({plan,draft,selected,onChange,disabled}){
  const month=plan.target_month.slice(0,7),dates=(plan.days||[]).map(day=>day.business_date);
  const selection=useRosterSelection({dates,month,selected,onChange,disabled,single:!plan.edit_open});
+ const pending=new Set(plan.requests.filter(row=>row.status==='pending').map(row=>row.business_date));
  return <div>
   {plan.edit_open&&<RosterSelectionTools selection={selection} hintSuffix="先套用到所選日期，再按「完成修改並同步」提交整月。"/>}
-  <div className="schedule-calendar-scroll" role="region" aria-label="下月班表，手機可左右捲動" tabIndex={0}>
+  <div className="schedule-calendar-scroll" role="region" aria-label={`${plan.isCurrent?'本月':'下月'}班表`} tabIndex={0}>
    <div className="schedule-weekdays">{['一','二','三','四','五','六','日'].map(x=><span key={x}>週{x}</span>)}</div>
    <div className="schedule-month-grid">{scheduleCells(month).map((date,i)=>date?<button type="button" key={date} disabled={disabled||!draft[date]} aria-pressed={selected.includes(date)}
-    aria-label={`${date}，${draft[date]?.is_working?`上班 ${minutes(draft[date].start_minute)}至${minutes(draft[date].end_minute)}`:'休班'}，${draft[date]?.appointment_count||0} 筆預約`}
+    aria-current={date===plan.today?'date':undefined}
+    aria-label={`${date}，${draft[date]?.is_working?`上班 ${minutes(draft[date].start_minute)}至${minutes(draft[date].end_minute)}`:'休班'}，${draft[date]?.appointment_count||0} 筆預約${pending.has(date)?'，待審核':''}`}
     className={`${selected.includes(date)?'selected':''} ${draft[date]?.is_working?'working':'off'} ${draft[date]?.appointment_count?'booked':''}`} {...selection.dateHandlers(date)}>
-    <strong>{Number(date.slice(-2))}</strong><small aria-hidden="true">{draft[date]?.is_working?<><span>{minutes(draft[date].start_minute)}</span><span>{minutes(draft[date].end_minute)}</span></>:'休班'}</small>{draft[date]?.appointment_count>0&&<em>{draft[date].appointment_count} 約</em>}
+    <strong>{Number(date.slice(-2))}</strong><small aria-hidden="true">{draft[date]?.is_working?<><span>{minutes(draft[date].start_minute)}</span><span>{minutes(draft[date].end_minute)}</span></>:'休班'}</small>{pending.has(date)&&<em className="shift-waiting">待審核</em>}{draft[date]?.appointment_count>0&&<em>{draft[date].appointment_count} 約</em>}
    </button>:<span className="outside" key={`blank-${i}`}/>)}</div>
   </div>
  </div>;
 }
+// Keep the two sets of local edits separate. A server month rollover must
+// never promote an unsubmitted next-month draft to the official timetable.
+function rosterView(previous,plan,reset){
+ const sameMonth=previous?.plan.target_month===plan.target_month&&previous.plan.staff?.id===plan.staff?.id;
+ const keep=sameMonth&&!reset&&previous.plan.edit_open===plan.edit_open;
+ const draft=reconcileStaffSchedule(previous?.draft||{},previous?.plan.days||[],plan.days,keep&&plan.edit_open);
+ const initial=plan.isCurrent?plan.today:plan.target_month;
+ const retained=sameMonth?previous.selected.filter(date=>draft[date]):[];
+ const selected=retained.length?(plan.edit_open?retained:retained.slice(0,1)):sameMonth&&plan.edit_open?[]:[initial];
+ const date=selected[0];
+ const changed=keep&&!plan.edit_open&&(!sameShift(previous.draft[date],draft[date])||
+  date<plan.today||plan.requests.some(row=>row.business_date===date&&row.status==='pending'));
+ const editing=keep&&!changed;
+ const reviewed=keep&&previous.plan.requests.find(r=>r.business_date===date&&r.status==='pending');
+ const decision=reviewed&&plan.requests.find(r=>r.id===reviewed.id&&r.status!=='pending');
+ const notice=decision?date+(decision.status==='approved'?' 已核准。':' 未核准，維持原班表。'):sameMonth?previous.notice:'';
+ return {plan,draft,selected,editor:editing?previous.editor:scheduleEditor(draft[date]),
+  editorDirty:editing&&previous.editorDirty,reason:editing?previous.reason:'',
+  error:'',notice:changed&&previous.editorDirty?'這一天的班表或審核狀態已更新，請重新核對。':notice};
+}
+
 export function EmployeeSchedulePlanner({refreshToken,onReload}){
- const [plan,setPlan]=useState(null),[draft,setDraft]=useState({}),[selected,setSelected]=useState([]),[editor,setEditor]=useState(scheduleEditor(null)),[editorDirty,setEditorDirty]=useState(false),[reason,setReason]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
- const sequence=useRef(0),state=useRef(null),[loading,setLoading]=useState(false);
- state.current={plan,draft,selected,editor,editorDirty};
- const changed=plan?.edit_open && (plan?.days||[]).some(day=>scheduleDayChanged(draft[day.business_date],day));
- const load=async(preserveDraft=false)=>{
-  const request=++sequence.current;setLoading(true);setError('');
+ const [views,setViews]=useState({}),[tab,setTab]=useState('current');
+ const [loading,setLoading]=useState(false),[busy,setBusy]=useState(false),[readError,setReadError]=useState('');
+ const sequence=useRef(0),editorRef=useRef(null);
+ const update=patch=>setViews(old=>({...old,[tab]:{...old[tab],...patch}}));
+ async function load(resetTab){
+  const id=++sequence.current;
+  setLoading(true);setReadError('');
   try{
-   const next=await rpc('spa_staff_schedule_plan');if(request!==sequence.current)return;
-   // Read the latest local edits after the request, not the draft captured when
-   // it began. Keep only edited days; refresh untouched days and booking facts.
-   const local=state.current,sameMonth=local.plan?.target_month===next.target_month;
-   const nextDraft=reconcileStaffSchedule(local.draft,local.plan?.days||[],next.days||[],preserveDraft&&sameMonth&&next.edit_open&&local.plan.edit_open);
-   const retained=sameMonth?local.selected.filter(date=>nextDraft[date]):[];
-   const nextSelected=retained.length?next.edit_open?retained:retained.slice(0,1):sameMonth&&next.edit_open?[]:next.days[0]?[next.days[0].business_date]:[];
-   setPlan(next);setDraft(nextDraft);setSelected(nextSelected);setError('');
-   const picked=nextSelected[0];
-   const changedOnServer=!next.edit_open&&!sameShift(local.draft[picked],nextDraft[picked]);
-   if(changedOnServer&&local.editorDirty)setNotice('這一天的正式班表已更新，請核對後再選擇變更方式。');
-   if(!sameMonth||local.plan.edit_open!==next.edit_open||changedOnServer||(!next.edit_open&&!preserveDraft)){setEditor(scheduleEditor(nextDraft[nextSelected[0]]));setEditorDirty(false);setReason('');}
-  }catch(e){if(request===sequence.current)setError(errorText(e));}
-  finally{if(request===sequence.current)setLoading(false);}
- };
- useEffect(()=>{if(!busy)load(true);return()=>{sequence.current++;};},[refreshToken]);
- if(!plan)return <section id="my-schedule" className="card staff-schedule-self"><h2>下月班表</h2>{error?<><p className="alert" role="alert">{error}</p><button type="button" disabled={loading} onClick={()=>load()}>重新讀取班表</button></>:<p className="muted" role="status">正在讀取班表…</p>}</section>;
- const month=plan.target_month.slice(0,7),current=selected.length===1?draft[selected[0]]:null;
- const pending=(plan.requests||[]).find(r=>r.business_date===selected[0]&&r.status==='pending');
- const canRequest=current&&!plan.edit_open&&!pending&&editorDirty&&!sameShift(current,editor)&&reason.trim().length>=2
-  &&(!editor.is_working?current.can_turn_off!==false:editor.start_minute<editor.end_minute);
- const updateEditor=patch=>{setEditor(value=>({...value,...patch}));setEditorDirty(true);setError('');setNotice('');};
- const changeSelection=dates=>{setSelected(dates);setError('');setNotice('');if(!plan.edit_open){setEditor(scheduleEditor(draft[dates[0]]));setEditorDirty(false);setReason('');}};
- function apply(){
-  if(busy||loading||!plan.edit_open||!selected.length)return;
-  try{setDraft(applyStaffSchedule(draft,selected,editor));setEditorDirty(false);setError('');setNotice(`已套用 ${selected.length} 日至班表草稿；請按「完成修改並同步」正式提交。`);}
-  catch(e){setError(e.message==='EXISTING_BOOKINGS'?'所選日期包含已有預約的日子，不能改為休班。這次沒有套用，請取消選取該日或交由店主處理。':e.message==='INVALID_SCHEDULE'?'請確認所選日期及起迄時間；結束須晚於開始，跨夜請選擇正確日期。':errorText(e));}
+   const next=await rpc('spa_staff_schedule_plan');
+   if(id!==sequence.current)return;
+   if(!next?.today||!next.current_days?.length||!next.days?.length)throw new Error('INVALID_SCHEDULE');
+   const currentMonth=next.today.slice(0,7)+'-01';
+   const current={today:next.today,staff:next.staff,target_month:currentMonth,days:next.current_days,
+    schedule_reminder:next.schedule_reminder,isCurrent:true,edit_open:false};
+   const forMonth=plan=>({...plan,requests:(next.requests||[]).filter(row=>row.business_date.startsWith(plan.target_month.slice(0,7)))});
+   setViews(old=>({
+    current:rosterView(old.current,forMonth(current),resetTab==='current'),
+    next:rosterView(old.next,forMonth(next),resetTab==='next')
+   }));
+  }catch(e){if(id===sequence.current)setReadError(errorText(e));}
+  finally{if(id===sequence.current)setLoading(false);}
  }
- async function submit(){if(busy||loading||editorDirty||!changed||!plan.edit_open)return;setBusy(true);setError('');setNotice('');try{await rpc('spa_staff_schedule_submit',{p_month:plan.target_month,p_days:Object.values(draft).map(day=>({date:day.business_date,is_working:day.is_working,start_minute:Number(day.start_minute),end_minute:Number(day.end_minute)}))});setNotice('下月班表已完成提交，店主後台和營運月表已同步。');await load();await onReload?.();}catch(e){setError(errorText(e));if(e.message?.includes('SCHEDULE_LOCKED')){await load(true);setError('排班已由台灣伺服器鎖定，請改送單日更動申請。');}}finally{setBusy(false);}}
- async function request(){if(busy||loading||!canRequest)return;
-  if(!window.confirm(selected[0]+'\n目前：'+shiftLabel(current)+'\n申請：'+shiftLabel(editor)+'\n確認送出這筆更動申請？'))return;
-  setBusy(true);setError('');setNotice('');try{await rpc('spa_staff_schedule_request',{p_date:selected[0],p_working:editor.is_working,p_start:Number(editor.is_working?editor.start_minute:current.start_minute),p_end:Number(editor.is_working?editor.end_minute:current.end_minute),p_reason:reason});setReason('');setEditorDirty(false);setNotice(selected[0]+' 已申請'+shiftLabel(editor)+'，待店主核准。');await load();await onReload?.();}catch(e){setError(errorText(e));}finally{setBusy(false);}}
- return <section id="my-schedule" className="card staff-schedule-self"><div className="staff-schedule-heading"><div><p className="eyebrow">NEXT MONTH ROSTER</p><h2>{month.replace('-',' 年 ')} 月自助排班</h2><p className="muted">每月 1–7 日可編輯下個月；先多選日期並套用時間，再按「完成修改並同步」提交整月。8 日起由台灣伺服器鎖定，需改用更動申請。</p></div><span className={`badge ${plan.edit_open?'ok':'locked'}`}>{plan.edit_open?'開放編輯':'已經鎖定'}</span></div>
- <div className="staff-schedule-status"><span>{plan.submission?`已提交第 ${plan.submission.version} 版 · ${dateTime(plan.submission.submitted_at)}`:'本月尚未提交'}</span><span>自由排班</span></div>
- <ScheduleReminder value={plan.schedule_reminder}/>
- <div className="staff-schedule-layout">
-  <EmployeeRosterCalendar key={`${month}:${plan.edit_open}`} plan={plan} draft={draft} selected={selected} onChange={changeSelection} disabled={busy}/>
-  <aside className="schedule-self-editor"><p className="eyebrow">{plan.edit_open?'SELECTED DATES':'SELECTED DAY'}</p><h3>{selected.length===1?selected[0]:selected.length?`已選 ${selected.length} 日`:'請先選擇日期'}</h3>
-   {plan.edit_open&&<><p className="muted">日期可逐一加入或取消，時間設定會保留。未選日期維持原草稿；取消選取不會自動改休班。</p><button type="button" disabled={busy||!current} onClick={()=>{setEditor(scheduleEditor(current));setEditorDirty(false);setError('');}}>帶入所選單日班表</button></>}
-   {!plan.edit_open&&<div className="shift-comparison"><span>正式班表 · {shiftLabel(current)}</span>{pending&&<strong>待核准 · {shiftLabel(requestedShift(pending))}</strong>}</div>}
-   <Field label={plan.edit_open?'排班狀態':'申請變更為'}><select disabled={busy||!selected.length||!!pending} value={plan.edit_open||editorDirty?String(editor.is_working):''} onChange={e=>{const working=e.target.value==='true';if(!plan.edit_open&&!working&&current?.can_turn_off===false){setError('當天已有預約，員工不能自行改為休班；請先交由店主處理預約。');return;}updateEditor({is_working:working});}}>{!plan.edit_open&&<option disabled value="">請選擇休班或調整上班時段</option>}<option value="true">上班／開放預約</option><option value="false">整天休班／不開放預約</option></select></Field>
-   {editor.is_working&&(plan.edit_open||editorDirty)&&<div className="form-grid"><ScheduleTime label="開始" value={editor.start_minute} onChange={value=>updateEditor({start_minute:value})} disabled={busy||!selected.length}/><ScheduleTime label="結束" value={editor.end_minute} onChange={value=>updateEditor({end_minute:value})} disabled={busy||!selected.length}/></div>}
-   {current&&<p className="muted">目前已有 {current.appointment_count} 筆預約；當天休班人數 {current.off_count} 人。</p>}
-   {plan.edit_open?<><button type="button" disabled={busy||loading||!selected.length} onClick={apply}>套用到所選日期</button><p className="muted" role="status">{editorDirty?'時間／狀態尚未套用，請先套用到所選日期。':changed?'班表草稿有修改，尚未同步至正式班表。':'尚無未提交的班表修改。'}</p><button className="primary" disabled={busy||loading||!changed||editorDirty} onClick={submit}>{busy?'提交中…':'完成修改並同步'}</button></>
-    :<><p className="muted">{editorDirty?(sameShift(current,editor)?'與正式班表相同，請先調整。':'申請後 · '+shiftLabel(editor)):'更動原因只供說明，請在上方選擇班別。'}</p><Field label="更動原因"><textarea required disabled={busy||!current||!!pending} maxLength="1000" value={reason} onChange={e=>setReason(e.target.value)} placeholder="說明為什麼需要更改這一天"/></Field><button className="primary" disabled={busy||loading||!canRequest} onClick={request}>{busy?'送出中…':'送出更動申請'}</button></>}
-  </aside>
- </div>
- {error&&<p className="alert" role="alert">{error}</p>}{notice&&<p className="success" role="status">{notice}</p>}
- {(plan.requests||[]).length>0&&<details className="schedule-request-history"><summary>查看我的更動申請（{plan.requests.length}）</summary>{plan.requests.map(row=><p key={row.id}><strong>{row.business_date}</strong> · 申請{shiftLabel(requestedShift(row))} · {{pending:'待店主確認',approved:'已核准',rejected:'未核准'}[row.status]}
- {plan.days.some(d=>d.business_date===row.business_date)&&<strong> · 現行：{shiftLabel(plan.days.find(d=>d.business_date===row.business_date))}</strong>}<br/><span className="muted">{row.reason}{row.review_note?` · 店主備註：${row.review_note}`:''}</span></p>)}</details>}
+ useEffect(()=>{if(!busy)load();return()=>{sequence.current++;};},[refreshToken]);
+ const retry=readError&&<div className="alert" role="alert">{readError} <button type="button" disabled={loading||busy} onClick={()=>load()}>重新讀取班表</button></div>;
+ if(!views[tab])return <section id="my-schedule" className="card staff-schedule-self"><h2>個人班表</h2>{retry||<p className="muted" role="status">正在讀取班表…</p>}</section>;
+ const {plan,draft,selected,editor,editorDirty,reason,error,notice}=views[tab];
+ const month=plan.target_month.slice(0,7),date=selected[0],current=selected.length===1?draft[date]:null;
+ const pending=plan.requests.find(r=>r.business_date===date&&r.status==='pending');
+ const past=date<plan.today;
+ const changed=plan.edit_open&&plan.days.some(day=>scheduleDayChanged(draft[day.business_date],day));
+ const canRequest=current&&!plan.edit_open&&!past&&!pending&&editorDirty&&!sameShift(current,editor)&&reason.trim().length>=2
+  &&(!editor.is_working?current.can_turn_off!==false:editor.start_minute<editor.end_minute);
+ const blocked=busy||loading||!!readError;
+ const updateEditor=patch=>update({editor:{...editor,...patch},editorDirty:true,error:'',notice:''});
+ function showEditor(){
+  editorRef.current?.focus({preventScroll:true});
+  editorRef.current?.scrollIntoView({block:'nearest'});
+ }
+ function changeSelection(dates){
+  if(plan.edit_open){update({selected:dates,error:'',notice:''});return;}
+  if(dates[0]!==date)update({selected:dates,editor:scheduleEditor(draft[dates[0]]),editorDirty:false,reason:'',error:'',notice:''});
+  if(window.matchMedia('(max-width:960px)').matches)requestAnimationFrame(showEditor);
+ }
+ function apply(){
+  if(blocked||!plan.edit_open||!selected.length)return;
+  try{update({draft:applyStaffSchedule(draft,selected,editor),editorDirty:false,error:'',notice:`已套用 ${selected.length} 日至班表草稿；請按「完成修改並同步」正式提交。`});}
+  catch(e){update({error:e.message==='EXISTING_BOOKINGS'?'所選日期包含已有預約的日子，不能改為休班。這次沒有套用，請取消選取該日或交由店主處理。':e.message==='INVALID_SCHEDULE'?'請確認所選日期及起迄時間；結束須晚於開始，跨夜請選擇正確日期。':errorText(e)});}
+ }
+ async function submit(){
+  if(blocked||editorDirty||!changed||!plan.edit_open||tab!=='next')return;
+  setBusy(true);update({error:'',notice:''});
+  try{
+   await rpc('spa_staff_schedule_submit',{p_month:plan.target_month,p_days:Object.values(draft).map(day=>({date:day.business_date,is_working:day.is_working,start_minute:Number(day.start_minute),end_minute:Number(day.end_minute)}))});
+   update({notice:'下月班表已完成提交，店主後台和營運月表已同步。'});
+   await load(tab);await onReload?.();
+  }catch(e){
+   if(e.message?.includes('SCHEDULE_LOCKED')){await load();update({error:'排班已由台灣伺服器鎖定，請改送單日更動申請。'});}
+   else update({error:errorText(e)});
+  }finally{setBusy(false);}
+ }
+ async function request(){
+  if(blocked||!canRequest)return;
+  if(!window.confirm(date+'\n目前：'+shiftLabel(current)+'\n申請：'+shiftLabel(editor)+'\n確認送交店主審核？'))return;
+  setBusy(true);update({error:'',notice:''});
+  try{
+   await rpc('spa_staff_schedule_request',{p_date:date,p_working:editor.is_working,p_start:Number(editor.is_working?editor.start_minute:current.start_minute),p_end:Number(editor.is_working?editor.end_minute:current.end_minute),p_reason:reason.trim()});
+   update({reason:'',editorDirty:false,notice:date+' 已申請'+shiftLabel(editor)+'，待店主核准。'});
+   await load(tab);await onReload?.();
+  }catch(e){update({error:errorText(e)});}
+  finally{setBusy(false);}
+ }
+ return <section id="my-schedule" className="card staff-schedule-self">
+  <div className="staff-schedule-heading">
+   <div><p className="eyebrow">MY ROSTER</p><h2>個人班表</h2></div>
+   <div role="group" aria-label="切換班表月份" className="staff-month-switch">
+    {['current','next'].map(key=>{
+     const period=views[key].plan;
+     return <button type="button" key={key} aria-pressed={tab===key} disabled={busy} onClick={()=>setTab(key)}>
+      <strong>{period.isCurrent?'本月':'下月'} · {Number(period.target_month.slice(5,7))} 月</strong>
+      <span>{period.edit_open?'自主排班':'申請改班'}</span>
+     </button>;
+    })}
+   </div>
+  </div>
+  {retry}
+  <ScheduleReminder value={plan.schedule_reminder}/>
+  <div className="staff-month-info">
+   <div>
+    <h3>{month.replace('-',' 年 ')} 月{plan.edit_open?'自助排班':'正式班表'}</h3>
+    <p>{plan.edit_open?'每月 1–7 日可多選日期，套用後整月提交。':plan.isCurrent?'點選今天起的日期，改班須經店主核准。':'已過自助排班期限。點選日期申請改班，店主核准後才生效。'}</p>
+   </div>
+   {!plan.edit_open&&<button type="button" className="primary" onClick={showEditor}>{date.slice(5).replace('-','/')} · {past?'查看班別':pending?'查看待審核':'申請改班'}</button>}
+  </div>
+  {plan.edit_open&&<div className="staff-schedule-status"><span>{plan.submission?`已提交第 ${plan.submission.version} 版 · ${dateTime(plan.submission.submitted_at)}`:'下月尚未提交'}</span><span>自由排班</span></div>}
+  <div className="staff-schedule-layout">
+   <EmployeeRosterCalendar key={`${month}:${plan.edit_open}`} plan={plan} draft={draft} selected={selected} onChange={changeSelection} disabled={busy}/>
+   <aside className="schedule-self-editor" ref={editorRef} tabIndex={-1} aria-label={plan.edit_open?'自助排班':'單日改班'}>
+    <p className="eyebrow">{plan.edit_open?'已選日期':past?'過去班表':pending?'待店主審核':'改班申請'}</p>
+    <h3>{selected.length===1?date:selected.length?`已選 ${selected.length} 日`:'請先選擇日期'}</h3>
+    {plan.edit_open&&<><p className="muted">日期可逐一加入或取消，時間設定會保留。未選日期維持原草稿；取消選取不會自動改休班。</p><button type="button" disabled={busy||!current} onClick={()=>update({editor:scheduleEditor(current),editorDirty:false,error:''})}>帶入所選單日班表</button></>}
+    {!plan.edit_open&&<div className="shift-comparison"><span>正式班表 · {shiftLabel(current)}</span>{pending&&<strong>待審核 · {shiftLabel(requestedShift(pending))}</strong>}</div>}
+    {current&&<p className="muted">目前已有 {current.appointment_count} 筆預約{current.off_count!=null&&`，當天休班人數 ${current.off_count} 人`}。</p>}
+    {past?<p>已過日期，僅供查看。</p>:pending?<p>已送出審核，核准前仍依正式班表出勤。</p>:<>
+     <Field label={plan.edit_open?'排班狀態':'申請變更為'}>
+      <select disabled={busy||!selected.length} value={plan.edit_open||editorDirty?String(editor.is_working):''} onChange={e=>updateEditor({is_working:e.target.value==='true'})}>
+       {!plan.edit_open&&<option disabled value="">請選擇休班或調整上班時段</option>}
+       <option value="true">上班／開放預約</option>
+       <option value="false" disabled={!plan.edit_open&&current?.can_turn_off===false}>整天休班／不開放預約</option>
+      </select>
+     </Field>
+     {!plan.edit_open&&current?.can_turn_off===false&&<p className="muted">已有未結束的預約，請聯絡店主處理後再申請休班。</p>}
+     {editor.is_working&&(plan.edit_open||editorDirty)&&<div className="form-grid"><ScheduleTime label="開始" value={editor.start_minute} onChange={value=>updateEditor({start_minute:value})} disabled={busy||!selected.length}/><ScheduleTime label="結束" value={editor.end_minute} onChange={value=>updateEditor({end_minute:value})} disabled={busy||!selected.length}/></div>}
+     {plan.edit_open?<>
+      <button type="button" disabled={blocked||!selected.length} onClick={apply}>套用到所選日期</button>
+      <p className="muted" role="status">{editorDirty?'時間／狀態尚未套用，請先套用到所選日期。':changed?'班表草稿有修改，尚未同步至正式班表。':'尚無未提交的班表修改。'}</p>
+      <button type="button" className="primary" disabled={blocked||!changed||editorDirty} onClick={submit}>{busy?'提交中…':'完成修改並同步'}</button>
+     </>:<>
+      {editorDirty&&<p className="muted">{sameShift(current,editor)?'與正式班表相同，請先調整。':editor.is_working&&editor.start_minute>=editor.end_minute?'結束須晚於開始，跨夜請選擇翌日。':'申請後 · '+shiftLabel(editor)}</p>}
+      <Field label="更動原因"><textarea required disabled={busy||!current} maxLength="1000" value={reason} onChange={e=>update({reason:e.target.value})} placeholder="請填寫更動原因，至少 2 字"/></Field>
+      <button type="button" className="primary" disabled={blocked||!canRequest} onClick={request}>{busy?'送出中…':'送出審核'}</button>
+     </>}
+    </>}
+    {error&&<p className="alert" role="alert">{error}</p>}{notice&&<p className="success" role="status">{notice}</p>}
+   </aside>
+  </div>
+  {plan.requests.length>0&&<details key={month} className="schedule-request-history"><summary>查看我的更動申請（{plan.requests.length}）</summary>{plan.requests.map(row=><p key={row.id}><strong>{row.business_date}</strong> · 申請{shiftLabel(requestedShift(row))} · {{pending:'待店主確認',approved:'已核准',rejected:'未核准'}[row.status]}
+   {plan.days.some(d=>d.business_date===row.business_date)&&<strong> · 現行：{shiftLabel(plan.days.find(d=>d.business_date===row.business_date))}</strong>}<br/><span className="muted">{row.reason}{row.review_note?` · 店主備註：${row.review_note}`:''}</span></p>)}</details>}
  </section>;
 }
 export function StaffSchedule({data,onReload}) {

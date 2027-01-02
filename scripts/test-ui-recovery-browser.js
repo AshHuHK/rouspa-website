@@ -123,6 +123,7 @@ await page.goto(`${fixtureUrl}?mode=staff&fail=1`,{waitUntil:'domcontentloaded'}
 await expect(page.getByRole('alert')).toBeVisible();checks++;
 await page.evaluate(()=>{window.uiFixture.failPlan=false;});
 await page.getByRole('button',{name:'重新讀取班表'}).click();
+await page.getByRole('button',{name:/下月 · 2 月/}).click();
 const firstDay=page.locator('.schedule-month-grid button').first();
 await expect(firstDay).toHaveAttribute('aria-pressed','true');checks++;
 await expect(firstDay).toHaveAttribute('aria-label',/^\d{4}-\d{2}-01，上班 10:00至翌日 02:00，0 筆預約$/);checks++;
@@ -463,6 +464,7 @@ for(const [role,name] of [['full_time','正職人員'],['contractor','承攬人�
  else await expect(banner.getByText('以上受僱人員的排班規範均不影響依法享有的請假權益。')).toBeVisible();
  checks++;
 }
+await page.getByRole('button',{name:/下月 · 2 月/}).click();
 await page.getByLabel('開始',{exact:true}).fill('10:17');
 await page.getByLabel('結束',{exact:true}).fill('11:02');
 await expect(page.getByLabel('開始',{exact:true})).toHaveValue('10:17');checks++;
@@ -704,7 +706,49 @@ for(const width of [320,390,1440]){
  const selected=()=>calendar.locator('button[aria-pressed="true"]');
  const dateButton=date=>calendar.getByRole('button',{name:new RegExp('^'+date+'，')});
  const activate=async locator=>width<700?locator.tap():locator.click();
- await expect(calendar.locator('button')).not.toHaveCount(0);
+ await expect(planner.getByRole('button',{name:/本月 · 1 月/})).toHaveAttribute('aria-pressed','true');checks++;
+ const nextTab=planner.getByRole('button',{name:/下月 · 2 月/}),currentTab=planner.getByRole('button',{name:/本月 · 1 月/});
+ await expect(calendar.locator('button')).toHaveCount(31);checks++;
+ expect(await calendar.evaluate(el=>el.scrollWidth<=el.parentElement.clientWidth)).toBe(true);checks++;
+ await expect(dateButton('2027-01-02')).toHaveAttribute('aria-current','date');checks++;
+ await expect(dateButton('2027-01-02')).toHaveAttribute('aria-pressed','true');checks++;
+ await expect(planner.getByRole('button',{name:'完成修改並同步'})).toHaveCount(0);checks++;
+ await activate(dateButton('2027-01-01'));
+ await expect(editor).toContainText('已過日期');checks++;
+ await expect(editor.getByRole('button',{name:'送出審核'})).toHaveCount(0);checks++;
+ await activate(dateButton('2027-01-06'));
+ await expect(editor.getByLabel('申請變更為').locator('option[value="false"]')).toHaveJSProperty('disabled',true);checks++;
+ await activate(dateButton('2027-01-29'));
+ await activate(planner.getByRole('button',{name:/01\/29 · 申請改班/}));
+ await expect(editor).toBeFocused();checks++;
+ await expect(editor).toContainText('正式班表 · 上班 10:00–14:00');checks++;
+ await editor.getByLabel('申請變更為').selectOption('false');
+ const review=editor.getByRole('button',{name:'送出審核',exact:true});
+ await expect(review).toBeDisabled();checks++;
+ await editor.getByLabel('更動原因').fill('家庭行程');
+ await activate(nextTab);
+ await expect(calendar.locator('button')).toHaveCount(28);checks++;
+ await editor.getByLabel('開始',{exact:true}).fill('09:14');
+ await activate(planner.getByRole('button',{name:'套用到所選日期',exact:true}));
+ await activate(currentTab);
+ await expect(editor.getByLabel('更動原因')).toHaveValue('家庭行程');checks++;
+ await expect(review).toBeEnabled();checks++;
+ page.once('dialog',dialog=>dialog.accept());
+ await activate(review);
+ await expect(dateButton('2027-01-29')).toHaveAttribute('aria-label',/上班 10:00至14:00.*待審核/);checks++;
+ await expect(editor).toContainText('待審核 · 整天休班');checks++;
+ await expect(review).toHaveCount(0);checks++;
+ expect(await page.evaluate(()=>window.uiFixture.staffRequest)).toEqual({p_date:'2027-01-29',p_working:false,p_start:600,p_end:840,p_reason:'家庭行程'});checks++;
+ expect(await page.evaluate(()=>window.uiFixture.staffSubmits||0)).toBe(0);checks++;
+ await page.evaluate(()=>{window.uiFixture.requests[0].status='approved';window.uiFixture.approvedRest=true;window.uiFixture.reloadPlan();});
+ await expect(dateButton('2027-01-29')).toHaveAttribute('aria-label',/休班，0 筆預約$/);checks++;
+ await expect(editor).toContainText('正式班表 · 整天休班');checks++;
+ await expect(editor).not.toContainText('待店主核准');checks++;
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);checks++;
+ await activate(nextTab);
+ await expect(editor.getByLabel('開始',{exact:true})).toHaveValue('09:14');checks++;
+ await expect(dateButton('2027-02-01')).toHaveAttribute('aria-label',/09:14/);checks++;
+ await expect(planner.locator('.schedule-request-history')).toHaveCount(0);checks++;
  const dates=await calendar.locator('button').evaluateAll(buttons=>buttons.map(button=>button.getAttribute('aria-label').slice(0,10)));
  const weekends=dates.filter(date=>[0,6].includes(new Date(date+'T00:00:00Z').getUTCDay())),weekdays=dates.filter(date=>!weekends.includes(date));
  await editor.getByLabel('開始',{exact:true}).fill('08:17');await editor.getByLabel('結束',{exact:true}).fill('16:02');await editor.getByLabel('結束日期',{exact:true}).selectOption('0');
@@ -770,6 +814,7 @@ for(const width of [320,390,1440]){
 // Booked dates reject an entire bulk rest edit. Background reads keep edited
 // days, refresh untouched days, and still replace booking restrictions.
 await page.goto(fixtureUrl+'?mode=staff',{waitUntil:'domcontentloaded'});
+await page.getByRole('button',{name:/下月 · 2 月/}).click();
 await expect(page.locator('.schedule-month-grid button')).not.toHaveCount(0);
 await page.evaluate(()=>{
  const buttons=[...document.querySelectorAll('.schedule-month-grid button')],dates=buttons.map(b=>b.getAttribute('aria-label').slice(0,10));
@@ -800,16 +845,16 @@ await page.getByLabel('申請變更為').selectOption('true');
 await page.getByLabel('開始',{exact:true}).fill('13:17');await page.getByLabel('結束',{exact:true}).fill('19:02');await page.getByLabel('結束日期',{exact:true}).selectOption('0');
 await page.getByLabel('更動原因').fill('調整下月班別');
 page.once('dialog',dialog=>dialog.accept());
-await page.getByRole('button',{name:'送出更動申請',exact:true}).click();
+await page.getByRole('button',{name:'送出審核',exact:true}).click();
 await expect.poll(()=>page.evaluate(()=>window.uiFixture.staffRequest?.p_start)).toBe(797);checks++;
 expect(await page.evaluate(()=>window.uiFixture.staffRequest.p_end)).toBe(1142);checks++;
 expect(await page.evaluate(()=>window.uiFixture.staffSubmits||0)).toBe(0);checks++;
 await page.locator('.schedule-month-grid button').first().click();
 await page.getByLabel('更動原因').fill('申請整天休假');
-await expect(page.getByRole('button',{name:'送出更動申請'})).toBeDisabled();checks++;
+await expect(page.getByRole('button',{name:'送出審核'})).toBeDisabled();checks++;
 await page.getByLabel('申請變更為').selectOption('false');
 page.once('dialog',dialog=>dialog.accept());
-await page.getByRole('button',{name:'送出更動申請'}).click();
+await page.getByRole('button',{name:'送出審核'}).click();
 await expect.poll(()=>page.evaluate(()=>window.uiFixture.staffRequest?.p_working)).toBe(false);checks++;
 for(const width of [320,1440]){
  await page.setViewportSize({width,height:1000});await page.goto(fixtureUrl+'?mode=hours',{waitUntil:'domcontentloaded'});

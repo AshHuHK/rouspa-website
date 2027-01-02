@@ -224,12 +224,20 @@ window.fetch=async(input,init={})=>{
    fixture.staffOfficial=args.p_days.map(day=>({business_date:day.date,is_working:day.is_working,start_minute:day.start_minute,end_minute:day.end_minute,appointment_count:0,can_turn_off:true}));
    return response({version:fixture.staffSubmits});
   }
-  if(name==='spa_staff_schedule_request'){fixture.staffRequest=args;return response('request-saved');}
+  if(name==='spa_staff_schedule_request'){
+    fixture.staffRequest=args;
+    (fixture.requests??=[]).push({id:args.p_date,business_date:args.p_date,desired_working:args.p_working,desired_start_minute:args.p_start,desired_end_minute:args.p_end,status:'pending',reason:args.p_reason});
+    return response('request-saved');
+  }
   if(name==='spa_staff_schedule_plan'){
     fixture.planReads++;if(fixture.failPlan)return failure();
-    const d=new Date(),month=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,1)).toISOString().slice(0,7);
+    const month='2027-02';
+    const current_days=Array.from({length:31},(_,i)=>({
+      business_date:'2027-01-'+String(i+1).padStart(2,'0'),is_working:i!==0&&!(fixture.approvedRest&&i===28),
+      start_minute:600,end_minute:840,appointment_count:i===5?1:0,can_turn_off:i!==5
+    }));
     const [y,m]=month.split('-').map(Number);
-    return response({target_month:`${fixture.staffMonth||month}-01`,edit_open:!(params.has('locked')||fixture.staffLocked),scheduling_mode:'free',schedule_reminder:(()=>{const row=fixture.reminders.find(item=>item.role_code===fixture.scheduleRole);return {...row,text:row.reminder_text};})(),days:fixture.staffOfficial||Array.from({length:new Date(Date.UTC(y,m,0)).getUTCDate()},(_,i)=>({business_date:`${month}-${String(i+1).padStart(2,'0')}`,is_working:true,start_minute:600,end_minute:1560,appointment_count:0,off_count:0,can_turn_off:true})),requests:[]});
+    return response({today:'2027-01-02',current_days,target_month:`${fixture.staffMonth||month}-01`,edit_open:!(params.has('locked')||fixture.staffLocked),scheduling_mode:'free',schedule_reminder:(()=>{const row=fixture.reminders.find(item=>item.role_code===fixture.scheduleRole);return {...row,text:row.reminder_text};})(),days:fixture.staffOfficial||Array.from({length:new Date(Date.UTC(y,m,0)).getUTCDate()},(_,i)=>({business_date:`${month}-${String(i+1).padStart(2,'0')}`,is_working:true,start_minute:600,end_minute:1560,appointment_count:0,off_count:0,can_turn_off:true})),requests:fixture.requests||[]});
   }
   return failure();
 };
